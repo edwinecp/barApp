@@ -1,0 +1,112 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import api, { mensajeError } from '../api.js';
+import { useEvento } from '../tiempoReal.js';
+import { cerrarSesion, getUsuario } from '../sesion.js';
+import { minutosDesde } from '../formato.js';
+
+export default function Barra() {
+  const [datos, setDatos] = useState({ pendientes: [], listos: [] });
+  const [error, setError] = useState('');
+  const [ahora, setAhora] = useState(new Date());
+  const navigate = useNavigate();
+  const usuario = getUsuario();
+
+  const cargar = useCallback(async () => {
+    try {
+      const { data } = await api.get('/barra');
+      setDatos(data);
+      setError('');
+    } catch (e) {
+      setError(mensajeError(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    cargar();
+    const t = setInterval(() => setAhora(new Date()), 30000);
+    return () => clearInterval(t);
+  }, [cargar]);
+  useEvento('barra:update', cargar);
+
+  async function marcar(ruta, grupo) {
+    try {
+      await api.post(`/barra/${ruta}`, { ids: grupo.items.map((i) => i.id) });
+      cargar();
+    } catch (e) {
+      setError(mensajeError(e));
+    }
+  }
+
+  function salir() {
+    cerrarSesion();
+    navigate('/login', { replace: true });
+  }
+
+  const color = (min) => (min >= 10 ? 'rojo' : min >= 5 ? 'amarillo' : '');
+
+  return (
+    <main className="barra">
+      <header className="encabezado">
+        <h1 className="titulo grande crece">Barra</h1>
+        <span className="chip">
+          Pendientes <b className="ambar">{datos.pendientes.length}</b>
+        </span>
+        <span className="chip">
+          Listos <b className="verde">{datos.listos.length}</b>
+        </span>
+        <span className="cifra">{ahora.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })}</span>
+        {usuario?.rol !== 'bartender' && (
+          <button className="boton borde" onClick={() => navigate('/mesas')}>
+            Mesas
+          </button>
+        )}
+        <button className="boton borde" onClick={salir}>
+          Salir
+        </button>
+      </header>
+
+      {error && <p className="error" role="alert">{error}</p>}
+
+      <section className="comandas">
+        {datos.pendientes.length === 0 && <p className="tenue">No hay pedidos pendientes.</p>}
+        {datos.pendientes.map((g) => {
+          const min = minutosDesde(g.desde);
+          return (
+            <article key={g.cuenta_id} className={`comanda ${color(min)}`}>
+              <div className="fila-precio">
+                <span className="mesa-nombre">{g.destino}</span>
+                <span className={`negrita ${color(min)}`}>{min} min</span>
+              </div>
+              <div className="tenue pequeno">
+                {g.salon} · {g.mesero}
+              </div>
+              <ul>
+                {g.items.map((i) => (
+                  <li key={i.id}>
+                    <b>{i.cantidad}×</b> {i.producto}
+                    {i.nota && <div className="nota-barra">{i.nota}</div>}
+                  </li>
+                ))}
+              </ul>
+              <button className="boton listo" onClick={() => marcar('listo', g)}>
+                Listo
+              </button>
+            </article>
+          );
+        })}
+      </section>
+
+      {datos.listos.length > 0 && (
+        <footer className="listos">
+          <span className="tenue negrita">LISTOS PARA ENTREGAR</span>
+          {datos.listos.map((g) => (
+            <button key={g.cuenta_id} className="chip verde" onClick={() => marcar('entregado', g)} title="Marcar como entregado">
+              {g.destino} · {g.items.reduce((s, i) => s + i.cantidad, 0)} prod. ✓
+            </button>
+          ))}
+        </footer>
+      )}
+    </main>
+  );
+}

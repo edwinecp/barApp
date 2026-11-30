@@ -1,0 +1,56 @@
+import { Routes, Route, Navigate } from 'react-router-dom';
+import { getUsuario, inicioPara } from './sesion.js';
+import Login from './pages/Login.jsx';
+import Mesas from './pages/Mesas.jsx';
+import Pedido from './pages/Pedido.jsx';
+import Cobro from './pages/Cobro.jsx';
+import Barra from './pages/Barra.jsx';
+
+function Protegida({ roles, children }) {
+  const usuario = getUsuario();
+  if (!usuario) return <Navigate to="/login" replace />;
+  if (roles && !roles.includes(usuario.rol)) return <Navigate to={inicioPara(usuario.rol)} replace />;
+  return children;
+}
+
+export default function App() {
+  const usuario = getUsuario();
+  return (
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route
+        path="/mesas"
+        element={
+          <Protegida roles={['admin', 'cajero', 'mesero']}>
+            <Mesas />
+          </Protegida>
+        }
+      />
+      <Route
+        path="/cuenta/:id"
+        element={
+          <Protegida roles={['admin', 'cajero', 'mesero']}>
+            <Pedido />
+          </Protegida>
+        }
+      />
+      <Route
+        path="/cobro/:id"
+        element={
+          <Protegida roles={['admin', 'cajero']}>
+            <Cobro />
+          </Protegida>
+        }
+      />
+      <Route
+        path="/barra"
+        element={
+          <Protegida roles={['admin', 'cajero', 'bartender']}>
+            <Barra />
+          </Protegida>
+        }
+      />
+      <Route path="*" element={<Navigate to={usuario ? inicioPara(usuario.rol) : '/login'} replace />} />
+    </Routes>
+  );
+}

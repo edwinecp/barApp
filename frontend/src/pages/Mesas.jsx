@@ -1,0 +1,184 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import api, { mensajeError } from '../api.js';
+import { useEvento } from '../tiempoReal.js';
+import { getUsuario, cerrarSesion, puede } from '../sesion.js';
+import { dinero, minutosDesde, tiempo } from '../formato.js';
+
+export default function Mesas() {
+  const [salones, setSalones] = useState([]);
+  const [salonId, setSalonId] = useState(() => Number(localStorage.getItem('salonId')) || null);
+  const [error, setError] = useState('');
+  const [nombreCliente, setNombreCliente] = useState('');
+  const [mostrarNombre, setMostrarNombre] = useState(false);
+  const [, setReloj] = useState(0);
+  const navigate = useNavigate();
+  const usuario = getUsuario();
+
+  const cargar = useCallback(async () => {
+    try {
+      const { data } = await api.get('/salones');
+      setSalones(data);
+      setError('');
+    } catch (e) {
+      setError(mensajeError(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    cargar();
+    const t = setInterval(() => setReloj((x) => x + 1), 60000); // refresca los tiempos
+    return () => clearInterval(t);
+  }, [cargar]);
+  useEvento('mesas:update', cargar);
+
+  const visibles = salones.filter((s) => s.activo);
+  const salon = visibles.find((s) => s.id === salonId) || visibles[0];
+  const todas = visibles.flatMap((s) => s.mesas.filter((m) => m.activa));
+  const ocupadas = todas.filter((m) => m.cuenta_id).length;
+
+  function elegirSalon(id) {
+    setSalonId(id);
+    localStorage.setItem('salonId', id);
+  }
+
+  function irACuenta(cuentaId, estado) {
+    if (estado === 'por_cobrar' && puede('admin', 'cajero')) navigate(`/cobro/${cuentaId}`);
+    else navigate(`/cuenta/${cuentaId}`);
+  }
+
+  async function tocarMesa(mesa) {
+    if (mesa.cuenta_id) return irACuenta(mesa.cuenta_id, mesa.cuenta_estado);
+    try {
+      const { data } = await api.post('/cuentas', { mesa_id: mesa.id });
+      navigate(`/cuenta/${data.id}`);
+    } catch (e) {
+      setError(mensajeError(e));
+    }
+  }
+
+  async function abrirANombre(e) {
+    e.preventDefault();
+    try {
+      const { data } = await api.post('/cuentas', { salon_id: salon.id, nombre_cliente: nombreCliente });
+      setNombreCliente('');
+      setMostrarNombre(false);
+      navigate(`/cuenta/${data.id}`);
+    } catch (err) {
+      setError(mensajeError(err));
+    }
+  }
+
+  function salir() {
+    cerrarSesion();
+    navigate('/login', { replace: true });
+  }
+
+  const clase = (estado) => (estado === 'por_cobrar' ? 'mesa cobrar' : estado ? 'mesa ocupada' : 'mesa');
+
+  return (
+    <main className="pantalla">
+      <header className="encabezado">
+        <div>
+          <div className="tenue pequeno">
+            {usuario?.nombre} · {usuario?.rol}{' '}
+            <button className="enlace" onClick={salir}>
+              Salir
+            </button>
+          </div>
+          <h1 className="titulo">Mesas</h1>
+        </div>
+        <div className="derecha">
+          <div className="tenue pequeno">Ocupadas en total</div>
+          <div className="cifra">
+            {ocupadas} / {todas.length}
+          </div>
+        </div>
+      </header>
+
+      <nav className="pestanas" aria-label="Salones">
+        {visibles.map((s) => {
+          const activas = s.mesas.filter((m) => m.activa);
+          return (
+            <button
+              key={s.id}
+              className={s.id === salon?.id ? 'pestana activa' : 'pestana'}
+              onClick={() => elegirSalon(s.id)}
+            >
+              {s.nombre}
+              <span className="contador">
+                {activas.filter((m) => m.cuenta_id).length}/{activas.length}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="leyenda tenue pequeno">
+        <span><i className="dot libre" /> Libre</span>
+        <span><i className="dot ocupada" /> Ocupada</span>
+        <span><i className="dot cobrar" /> Pidió la cuenta</span>
+      </div>
+
+      {error && <p className="error" role="alert">{error}</p>}
+
+      <section className="cuadricula">
+        {salon?.mesas
+          .filter((m) => m.activa)
+          .map((m) => (
+            <button key={m.id} className={clase(m.cuenta_estado)} onClick={() => tocarMesa(m)}>
+              <span className="mesa-nombre">
+                {m.nombre}
+                {m.cuenta_estado === 'por_cobrar' && <em>CUENTA</em>}
+              </span>
+              {m.cuenta_id ? (
+                <span>
+                  <strong>{dinero(m.total)}</strong>
+                  <small>{tiempo(minutosDesde(m.abierta_en))}</small>
+                </span>
+              ) : (
+                <small className="tenue">Libre · {m.capacidad} pers.</small>
+              )}
+            </button>
+          ))}
+        {salon?.cuentasNombre.map((c) => (
+          <button key={`c${c.cuenta_id}`} className={clase(c.cuenta_estado)} onClick={() => irACuenta(c.cuenta_id, c.cuenta_estado)}>
+            <span className="mesa-nombre pequeno">{c.nombre_cliente}</span>
+            <span>
+              <strong>{dinero(c.total)}</strong>
+              <small>{tiempo(minutosDesde(c.abierta_en))}</small>
+            </span>
+          </button>
+        ))}
+      </section>
+
+      <div className="pie">
+        {mostrarNombre ? (
+          <form className="fila" onSubmit={abrirANombre}>
+            <label className="oculto" htmlFor="cliente">Nombre del cliente</label>
+            <input
+              id="cliente"
+              className="campo"
+              placeholder="Nombre del cliente"
+              value={nombreCliente}
+              onChange={(e) => setNombreCliente(e.target.value)}
+              autoFocus
+            />
+            <button className="boton principal" disabled={!nombreCliente.trim()}>
+              Abrir
+            </button>
+          </form>
+        ) : (
+          <button className="boton borde ancho" onClick={() => setMostrarNombre(true)} disabled={!salon}>
+            + Cuenta a nombre ({salon?.nombre})
+          </button>
+        )}
+        {puede('admin', 'cajero') && (
+          <button className="boton borde ancho" onClick={() => navigate('/barra')}>
+            Ver pantalla de barra
+          </button>
+        )}
+      </div>
+    </main>
+  );
+}

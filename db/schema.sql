@@ -1,0 +1,152 @@
+-- BaresApp · Esquema de base de datos (PostgreSQL)
+-- ATENCIÓN: este script BORRA y vuelve a crear todas las tablas. Úsalo solo en desarrollo.
+
+SET search_path TO bar_app;  -- nunca en public: la base es compartida con Futarix
+
+DROP TABLE IF EXISTS promociones, conteos, movimientos_inv, pagos, pedido_items, cuentas,
+  turnos, recetas, insumos, productos, categorias, salon_meseros, mesas, salones, usuarios CASCADE;
+
+CREATE TABLE usuarios (
+  id SERIAL PRIMARY KEY,
+  nombre TEXT NOT NULL,
+  rol TEXT NOT NULL CHECK (rol IN ('admin','cajero','mesero','bartender')),
+  pin_hash TEXT NOT NULL,
+  activo BOOLEAN NOT NULL DEFAULT true
+);
+
+CREATE TABLE salones (
+  id SERIAL PRIMARY KEY,
+  nombre TEXT NOT NULL UNIQUE,          -- Salón principal, VIP, Terraza
+  orden INT NOT NULL DEFAULT 0,         -- orden de las pestañas
+  activo BOOLEAN NOT NULL DEFAULT true  -- false = salón cerrado
+);
+
+CREATE TABLE mesas (
+  id SERIAL PRIMARY KEY,
+  salon_id INT NOT NULL REFERENCES salones(id),
+  nombre TEXT NOT NULL,                 -- M1, M2…
+  capacidad INT NOT NULL DEFAULT 4,
+  pos_x INT, pos_y INT,                 -- ubicación en el mapa del salón (fase futura)
+  activa BOOLEAN NOT NULL DEFAULT true,
+  UNIQUE (salon_id, nombre)
+);
+
+-- Opcional: meseros asignados a un salón
+CREATE TABLE salon_meseros (
+  salon_id INT REFERENCES salones(id),
+  usuario_id INT REFERENCES usuarios(id),
+  PRIMARY KEY (salon_id, usuario_id)
+);
+
+CREATE TABLE categorias (
+  id SERIAL PRIMARY KEY,
+  nombre TEXT NOT NULL UNIQUE,
+  orden INT NOT NULL DEFAULT 0
+);
+
+CREATE TABLE productos (
+  id SERIAL PRIMARY KEY,
+  categoria_id INT NOT NULL REFERENCES categorias(id),
+  nombre TEXT NOT NULL,
+  precio NUMERIC(12,2) NOT NULL CHECK (precio >= 0),
+  activo BOOLEAN NOT NULL DEFAULT true
+);
+
+CREATE TABLE insumos (
+  id SERIAL PRIMARY KEY,
+  nombre TEXT NOT NULL,
+  unidad TEXT NOT NULL CHECK (unidad IN ('ml','unidad','g')),
+  stock_actual NUMERIC(12,2) NOT NULL DEFAULT 0,
+  stock_minimo NUMERIC(12,2) NOT NULL DEFAULT 0,
+  costo_unidad NUMERIC(12,4) NOT NULL DEFAULT 0
+);
+
+CREATE TABLE recetas (
+  producto_id INT REFERENCES productos(id),
+  insumo_id INT REFERENCES insumos(id),
+  cantidad NUMERIC(12,2) NOT NULL,
+  PRIMARY KEY (producto_id, insumo_id)
+);
+
+CREATE TABLE turnos (
+  id SERIAL PRIMARY KEY,
+  cajero_id INT REFERENCES usuarios(id),
+  abierto_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+  cerrado_en TIMESTAMPTZ,
+  base_inicial NUMERIC(12,2) NOT NULL,
+  efectivo_contado NUMERIC(12,2),
+  notas TEXT
+);
+
+CREATE TABLE cuentas (
+  id SERIAL PRIMARY KEY,
+  salon_id INT NOT NULL REFERENCES salones(id),
+  mesa_id INT REFERENCES mesas(id),     -- NULL si es cuenta a nombre
+  nombre_cliente TEXT,
+  mesero_id INT REFERENCES usuarios(id),
+  turno_id INT REFERENCES turnos(id),
+  estado TEXT NOT NULL DEFAULT 'abierta' CHECK (estado IN ('abierta','por_cobrar','pagada','anulada')),
+  abierta_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+  cerrada_en TIMESTAMPTZ
+);
+
+-- Una mesa solo puede tener una cuenta abierta a la vez
+CREATE UNIQUE INDEX cuentas_una_abierta_por_mesa
+  ON cuentas (mesa_id)
+  WHERE mesa_id IS NOT NULL AND estado IN ('abierta','por_cobrar');
+
+CREATE TABLE pedido_items (
+  id SERIAL PRIMARY KEY,
+  cuenta_id INT NOT NULL REFERENCES cuentas(id),
+  producto_id INT NOT NULL REFERENCES productos(id),
+  cantidad INT NOT NULL DEFAULT 1 CHECK (cantidad > 0),
+  precio_unit NUMERIC(12,2) NOT NULL,   -- precio congelado al vender
+  nota TEXT,
+  estado TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente','listo','entregado','anulado')),
+  motivo_anulacion TEXT,
+  creado_por INT REFERENCES usuarios(id),
+  creado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX pedido_items_cuenta ON pedido_items (cuenta_id);
+CREATE INDEX pedido_items_estado ON pedido_items (estado);
+
+CREATE TABLE pagos (
+  id SERIAL PRIMARY KEY,
+  cuenta_id INT NOT NULL REFERENCES cuentas(id),
+  metodo TEXT NOT NULL CHECK (metodo IN ('efectivo','tarjeta','nequi','daviplata','transferencia')),
+  monto NUMERIC(12,2) NOT NULL,         -- incluye la propina
+  propina NUMERIC(12,2) NOT NULL DEFAULT 0,
+  cobrado_por INT REFERENCES usuarios(id),
+  creado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE movimientos_inv (
+  id SERIAL PRIMARY KEY,
+  insumo_id INT REFERENCES insumos(id),
+  tipo TEXT NOT NULL CHECK (tipo IN ('venta','anulacion','compra','merma','ajuste')),
+  cantidad NUMERIC(12,2) NOT NULL,      -- negativo sale, positivo entra
+  referencia_id INT,                    -- pedido_item o compra
+  usuario_id INT REFERENCES usuarios(id),
+  motivo TEXT,
+  creado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE conteos (
+  id SERIAL PRIMARY KEY,
+  turno_id INT REFERENCES turnos(id),
+  insumo_id INT REFERENCES insumos(id),
+  teorico NUMERIC(12,2),
+  fisico NUMERIC(12,2),
+  diferencia NUMERIC(12,2) GENERATED ALWAYS AS (fisico - teorico) STORED
+);
+
+CREATE TABLE promociones (
+  id SERIAL PRIMARY KEY,
+  nombre TEXT,
+  producto_id INT REFERENCES productos(id),
+  categoria_id INT REFERENCES categorias(id),
+  precio_promo NUMERIC(12,2),
+  dias INT[],                           -- 0=domingo … 6=sábado
+  hora_inicio TIME, hora_fin TIME,
+  activa BOOLEAN NOT NULL DEFAULT true
+);
