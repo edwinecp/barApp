@@ -3,6 +3,8 @@ import pg from 'pg';
 // Devolver NUMERIC y COUNT como números de JavaScript (no como texto)
 pg.types.setTypeParser(1700, (v) => parseFloat(v));
 pg.types.setTypeParser(20, (v) => parseInt(v, 10));
+// DATE como texto "2026-11-29": convertirla a Date la corre de día por la zona horaria
+pg.types.setTypeParser(1082, (v) => v);
 
 const esquema = process.env.DB_SCHEMA || 'bar_app';
 

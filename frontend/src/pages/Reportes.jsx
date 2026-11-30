@@ -1,0 +1,360 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import api, { mensajeError } from '../api.js';
+import { puede } from '../sesion.js';
+import { dinero, existencias, nombreMetodo } from '../formato.js';
+
+// La noche de hoy empieza a las 6 p. m. y termina a las 6 a. m.: a la 1 a. m. "hoy" sigue siendo la noche anterior
+const nocheDe = (ms) => new Date(ms - 6 * 3600000).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+const sumarDias = (fecha, d) => new Date(new Date(`${fecha}T12:00:00-05:00`).getTime() + d * 86400000).toISOString().slice(0, 10);
+const fechaCorta = (f) => new Date(`${f}T12:00:00-05:00`).toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' });
+
+function rango(periodo) {
+  const hoy = nocheDe(Date.now());
+  if (periodo === 'ayer') return [sumarDias(hoy, -1), sumarDias(hoy, -1)];
+  if (periodo === 'semana') return [sumarDias(hoy, -6), hoy];
+  if (periodo === 'mes') return [`${hoy.slice(0, 8)}01`, hoy];
+  return [hoy, hoy];
+}
+
+// CSV con punto y coma y BOM: Excel en español lo abre bien, con tildes
+function descargarCSV(nombre, filas, columnas) {
+  const celda = (v) => (typeof v === 'string' && /[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : (v ?? ''));
+  const texto = [columnas.map(([t]) => t), ...filas.map((f) => columnas.map(([, fn]) => fn(f)))].map((l) => l.map(celda).join(';')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + texto], { type: 'text/csv;charset=utf-8' }));
+  a.download = `${nombre}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000); // revocar enseguida cancela la descarga en algunos navegadores
+}
+
+export default function Reportes() {
+  const [periodo, setPeriodo] = useState('semana');
+  const [desde, setDesde] = useState(() => rango('semana')[0]);
+  const [hasta, setHasta] = useState(() => rango('semana')[1]);
+  const [datos, setDatos] = useState(null);
+  const [error, setError] = useState('');
+
+  const cargar = useCallback(async () => {
+    if (!desde || !hasta) return;
+    try {
+      setDatos((await api.get('/reportes', { params: { desde, hasta } })).data);
+      setError('');
+    } catch (e) {
+      setError(mensajeError(e));
+    }
+  }, [desde, hasta]);
+  useEffect(() => {
+    cargar();
+  }, [cargar]);
+
+  function elegir(p) {
+    setPeriodo(p);
+    if (p !== 'rango') [setDesde, setHasta].forEach((f, i) => f(rango(p)[i]));
+  }
+
+  const sufijo = desde === hasta ? desde : `${desde}_a_${hasta}`;
+
+  return (
+    <main className="pantalla reportes">
+      <header className="encabezado">
+        <Link to={puede('admin') ? '/admin' : '/mesas'} className="redondo" aria-label="Volver">‹</Link>
+        <div className="crece">
+          <h1 className="titulo">Reportes</h1>
+          <p className="subtitulo">
+            {desde === hasta ? `Noche del ${fechaCorta(desde)}` : `${fechaCorta(desde)} – ${fechaCorta(hasta)}`}
+            {puede('cajero') && ' · tus turnos'}
+          </p>
+        </div>
+      </header>
+
+      <nav className="pestanas desliza" aria-label="Período">
+        {[['hoy', 'Hoy'], ['ayer', 'Ayer'], ['semana', '7 días'], ['mes', 'Este mes'], ['rango', 'Rango']].map(([p, t]) => (
+          <button key={p} className={periodo === p ? 'pestana activa' : 'pestana'} onClick={() => elegir(p)}>
+            {t}
+          </button>
+        ))}
+      </nav>
+      {periodo === 'rango' && (
+        <div className="fila">
+          <label className="oculto" htmlFor="desde">Desde</label>
+          <input id="desde" className="campo" type="date" value={desde} max={hasta} onChange={(e) => setDesde(e.target.value)} />
+          <span className="tenue">a</span>
+          <label className="oculto" htmlFor="hasta">Hasta</label>
+          <input id="hasta" className="campo" type="date" value={hasta} min={desde} onChange={(e) => setHasta(e.target.value)} />
+        </div>
+      )}
+
+      {error && <p className="error" role="alert">{error}</p>}
+      {datos && !datos.turnos.length && <p className="aviso">No hay turnos en este período.</p>}
+      {datos && datos.turnos.length > 0 && <Contenido d={datos} sufijo={sufijo} />}
+    </main>
+  );
+}
+
+function Contenido({ d, sufijo }) {
+  const [verPor, setVerPor] = useState('valor');
+  const ventas = d.turnos.reduce((s, t) => s + t.ventas, 0);
+  const cuentas = d.turnos.reduce((s, t) => s + t.cuentas, 0);
+  const propinas = d.turnos.reduce((s, t) => s + t.propinas, 0);
+  const difCaja = d.turnos.reduce((s, t) => s + (t.dif_caja ?? 0), 0);
+  const difInv = d.turnos.reduce((s, t) => s + (t.dif_inventario ?? 0), 0);
+  const conCosto = d.productos.filter((p) => p.con_costo);
+  const ventasConCosto = conCosto.reduce((s, p) => s + p.valor, 0);
+  const margen = ventasConCosto - conCosto.reduce((s, p) => s + p.costo, 0);
+  const pct = (m, v) => (v ? Math.round((m / v) * 100) : 0);
+  const margenes = conCosto.map((p) => ({ ...p, margen: p.valor - p.costo, pct: pct(p.valor - p.costo, p.valor) })).sort((a, b) => b.pct - a.pct);
+
+  // Horas en orden de la noche: 6 p. m. → 5 a. m.
+  const horas = [...d.por_hora].sort((a, b) => ((a.hora + 18) % 24) - ((b.hora + 18) % 24));
+  const etiquetaHora = (h) => `${h % 12 || 12} ${h < 12 ? 'a. m.' : 'p. m.'}`;
+
+  return (
+    <>
+      <section className="indicadores" aria-label="Resumen">
+        <Indicador titulo="Ventas" valor={dinero(ventas)} detalle={`${d.turnos.length} ${d.turnos.length === 1 ? 'noche' : 'noches'} · ${cuentas} cuentas`} />
+        <Indicador titulo="Ticket promedio" valor={dinero(cuentas ? ventas / cuentas : 0)} detalle={`Propinas ${dinero(propinas)}`} />
+        <Indicador
+          titulo="Margen bruto"
+          valor={dinero(margen)}
+          detalle={ventasConCosto < ventas ? `${pct(margen, ventasConCosto)}% · sobre lo que tiene costo` : `${pct(margen, ventas)}% de las ventas`}
+        />
+        <Indicador
+          titulo="Fugas"
+          valor={dinero(Math.max(-difCaja, 0) + Math.max(-difInv, 0))}
+          detalle={`Caja ${dinero(difCaja)} · Inventario ${dinero(difInv)}`}
+          alerta={difCaja < 0 || difInv < 0}
+        />
+      </section>
+
+      <Seccion
+        titulo="Ventas por noche"
+        csv={() => descargarCSV(`ventas_por_noche_${sufijo}`, d.turnos, [
+          ['Noche', (t) => t.noche], ['Turno', (t) => t.id], ['Cajero', (t) => t.cajero], ['Ventas', (t) => t.ventas], ['Cuentas', (t) => t.cuentas],
+          ['Propinas', (t) => t.propinas], ['Diferencia caja', (t) => t.dif_caja ?? ''], ['Diferencia inventario', (t) => t.dif_inventario ?? ''],
+        ])}
+      >
+        <Barras
+          items={[...d.turnos].reverse().map((t) => ({
+            clave: t.id,
+            etiqueta: fechaCorta(t.noche),
+            valor: t.ventas,
+            detalle: `${t.cuentas} cuentas${t.dif_caja ? ` · caja ${dinero(t.dif_caja)}` : ''}${t.cerrado_en ? '' : ' · abierto'}`,
+          }))}
+        />
+      </Seccion>
+
+      <Seccion
+        titulo="Ventas por hora"
+        csv={() => descargarCSV(`ventas_por_hora_${sufijo}`, horas, [['Hora', (h) => `${h.hora}:00`], ['Ventas', (h) => h.ventas]])}
+      >
+        <Barras items={horas.map((h) => ({ clave: h.hora, etiqueta: etiquetaHora(h.hora), valor: h.ventas }))} />
+      </Seccion>
+
+      <div className="dos-columnas">
+        <Seccion titulo="Por salón" csv={() => descargarCSV(`ventas_por_salon_${sufijo}`, d.por_salon, [['Salón', (s) => s.nombre], ['Ventas', (s) => s.ventas]])}>
+          <Barras items={d.por_salon.map((s) => ({ clave: s.nombre, etiqueta: s.nombre, valor: s.ventas }))} />
+        </Seccion>
+        <Seccion
+          titulo="Por medio de pago"
+          csv={() => descargarCSV(`medios_de_pago_${sufijo}`, d.por_medio, [['Medio', (m) => nombreMetodo[m.metodo]], ['Cobrado', (m) => m.cobrado], ['Propinas', (m) => m.propinas]])}
+        >
+          <Barras
+            items={d.por_medio.map((m) => ({
+              clave: m.metodo,
+              etiqueta: nombreMetodo[m.metodo],
+              valor: m.cobrado,
+              detalle: m.propinas ? `incluye ${dinero(m.propinas)} de propinas` : '',
+            }))}
+          />
+        </Seccion>
+      </div>
+
+      <Seccion
+        titulo="Productos más vendidos"
+        csv={() => descargarCSV(`productos_${sufijo}`, d.productos, [
+          ['Producto', (p) => p.nombre], ['Cantidad', (p) => p.cantidad], ['Ventas', (p) => p.valor], ['Costo', (p) => p.costo ?? ''],
+          ['Margen', (p) => (p.con_costo ? p.valor - p.costo : '')],
+        ])}
+        extra={
+          <div className="pestanas">
+            {[['valor', 'Por plata'], ['cantidad', 'Por cantidad']].map(([v, t]) => (
+              <button key={v} className={verPor === v ? 'chip activo' : 'chip'} onClick={() => setVerPor(v)}>{t}</button>
+            ))}
+          </div>
+        }
+      >
+        <Barras
+          formato={verPor === 'valor' ? dinero : (n) => `${n} und.`}
+          items={[...d.productos].sort((a, b) => b[verPor] - a[verPor]).slice(0, 10).map((p) => ({
+            clave: p.nombre,
+            etiqueta: p.nombre,
+            valor: p[verPor],
+            detalle: verPor === 'valor' ? `${p.cantidad} vendidos` : dinero(p.valor),
+          }))}
+        />
+      </Seccion>
+
+      {margenes.length > 0 && (
+        <div className="dos-columnas">
+          <Seccion titulo="Mayor margen">
+            <ListaMargen items={margenes.slice(0, 5)} />
+          </Seccion>
+          <Seccion titulo="Menor margen">
+            <ListaMargen items={margenes.slice(-5).reverse()} />
+          </Seccion>
+        </div>
+      )}
+
+      <Seccion
+        titulo="Meseros"
+        csv={() => descargarCSV(`meseros_${sufijo}`, d.meseros, [['Mesero', (m) => m.nombre], ['Ventas', (m) => m.ventas], ['Cuentas', (m) => m.cuentas], ['Propinas', (m) => m.propinas]])}
+      >
+        <Barras
+          items={d.meseros.map((m) => ({
+            clave: m.nombre,
+            etiqueta: m.nombre,
+            valor: m.ventas,
+            detalle: `${m.cuentas} cuentas · propinas ${dinero(m.propinas)}`,
+          }))}
+        />
+      </Seccion>
+
+      <Seccion
+        titulo="Diferencias de caja"
+        csv={() => descargarCSV(`diferencias_caja_${sufijo}`, d.caja, [
+          ['Noche', (c) => c.noche], ['Turno', (c) => c.turno_id], ['Medio', (c) => nombreMetodo[c.metodo]], ['Esperado', (c) => c.esperado],
+          ['Contado', (c) => c.contado], ['Diferencia', (c) => c.diferencia],
+        ])}
+      >
+        {!d.caja.length && <p className="tenue pequeno">Todas las cajas cuadraron.</p>}
+        {d.caja.map((c) => (
+          <div key={`${c.turno_id}-${c.metodo}`} className="fila-precio pequeno renglon">
+            <span>
+              {fechaCorta(c.noche)} · {nombreMetodo[c.metodo]}
+              <br />
+              <span className="tenue">esperado {dinero(c.esperado)} · contado {dinero(c.contado)}</span>
+            </span>
+            <span className={c.diferencia < 0 ? 'rojo negrita' : 'ambar negrita'}>{dinero(c.diferencia)}</span>
+          </div>
+        ))}
+      </Seccion>
+
+      <Seccion
+        titulo="Diferencias de inventario (conteos)"
+        csv={() => descargarCSV(`diferencias_inventario_${sufijo}`, d.inventario, [
+          ['Noche', (i) => i.noche], ['Turno', (i) => i.turno_id], ['Producto', (i) => i.nombre], ['Diferencia', (i) => i.diferencia],
+          ['Unidad', (i) => i.unidad], ['Valor', (i) => i.valor],
+        ])}
+      >
+        {!d.inventario.length && <p className="tenue pequeno">Los conteos cuadraron (o no se contó).</p>}
+        {d.inventario.map((i) => (
+          <div key={`${i.turno_id}-${i.nombre}`} className="fila-precio pequeno renglon">
+            <span>
+              {i.nombre}
+              <br />
+              <span className="tenue">
+                {fechaCorta(i.noche)} · {i.diferencia < 0 ? 'faltan' : 'sobran'} {existencias(Math.abs(i.diferencia), i.unidad, i.contenido)}
+              </span>
+            </span>
+            <span className={i.valor < 0 ? 'rojo negrita' : 'ambar negrita'}>{dinero(i.valor)}</span>
+          </div>
+        ))}
+      </Seccion>
+
+      <Seccion
+        titulo="Anulaciones"
+        csv={() => descargarCSV(`anulaciones_${sufijo}`, d.anulaciones, [
+          ['Fecha', (a) => (a.anulado_en ? new Date(a.anulado_en).toLocaleString('es-CO') : '')], ['Turno', (a) => a.turno_id], ['Producto', (a) => a.nombre],
+          ['Cantidad', (a) => a.cantidad], ['Valor', (a) => a.valor], ['Motivo', (a) => a.motivo], ['Anuló', (a) => a.anulado_por ?? ''], ['Pidió', (a) => a.pedido_por ?? ''],
+        ])}
+      >
+        {!d.anulaciones.length && <p className="tenue pequeno">No hubo anulaciones.</p>}
+        {d.anulaciones.length > 0 && (
+          <p className="tenue pequeno">
+            {d.anulaciones.length} anulaciones por {dinero(d.anulaciones.reduce((s, a) => s + a.valor, 0))}
+          </p>
+        )}
+        {d.anulaciones.slice(0, 30).map((a) => (
+          <div key={a.id} className="fila-precio pequeno renglon">
+            <span>
+              {a.cantidad} × {a.nombre} · <span className="tenue">{a.motivo}</span>
+              <br />
+              <span className="tenue">
+                {a.anulado_en && new Date(a.anulado_en).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' })}
+                {a.anulado_por && ` · anuló ${a.anulado_por}`}
+                {a.pedido_por && ` · pidió ${a.pedido_por}`}
+              </span>
+            </span>
+            <span className="negrita">{dinero(a.valor)}</span>
+          </div>
+        ))}
+        {d.anulaciones.length > 30 && <p className="tenue pequeno">… y {d.anulaciones.length - 30} más (descarga el CSV para verlas todas).</p>}
+      </Seccion>
+    </>
+  );
+}
+
+function Indicador({ titulo, valor, detalle, alerta }) {
+  return (
+    <div className="indicador">
+      <div className="tenue pequeno">{titulo}</div>
+      <div className={alerta ? 'cifra rojo' : 'cifra'}>{valor}</div>
+      <div className="tenue pequeno">{detalle}</div>
+    </div>
+  );
+}
+
+function Seccion({ titulo, csv, extra, children }) {
+  return (
+    <section className="tarjeta" aria-label={titulo}>
+      <div className="fila-precio">
+        <h2 className="seccion-titulo">{titulo}</h2>
+        {csv && (
+          <button className="enlace" onClick={csv} aria-label={`Descargar ${titulo} en CSV`}>
+            CSV
+          </button>
+        )}
+      </div>
+      {extra}
+      {children}
+    </section>
+  );
+}
+
+// Barras horizontales de una sola serie: el largo es la magnitud, el valor va escrito al lado
+function Barras({ items, formato = dinero }) {
+  if (!items.length) return <p className="tenue pequeno">Sin datos.</p>;
+  const max = Math.max(...items.map((i) => i.valor), 1);
+  return (
+    <div className="grafico">
+      {items.map((i) => (
+        <div key={i.clave} className="grafico-fila" title={`${i.etiqueta}: ${formato(i.valor)}${i.detalle ? ` · ${i.detalle}` : ''}`}>
+          <div className="grafico-etiqueta">
+            <span>{i.etiqueta}</span>
+            <span className="negrita">{formato(i.valor)}</span>
+          </div>
+          <div className="grafico-pista">
+            <div className="grafico-relleno" style={{ width: `${(i.valor / max) * 100}%` }} />
+          </div>
+          {i.detalle && <div className="tenue pequeno">{i.detalle}</div>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ListaMargen({ items }) {
+  return items.map((p) => (
+    <div key={p.nombre} className="fila-precio pequeno renglon">
+      <span>
+        {p.nombre}
+        <br />
+        <span className="tenue">
+          {p.cantidad} vendidos · deja {dinero(p.margen)}
+        </span>
+      </span>
+      <span className={p.pct < 0 ? 'rojo negrita' : 'negrita'}>{p.pct}%</span>
+    </div>
+  ));
+}

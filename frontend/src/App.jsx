@@ -12,6 +12,7 @@ import Usuarios from './pages/Usuarios.jsx';
 import Insumos from './pages/Insumos.jsx';
 import Inventario from './pages/Inventario.jsx';
 import Turno from './pages/Turno.jsx';
+import Reportes from './pages/Reportes.jsx';
 
 function Protegida({ roles, children }) {
   const usuario = getUsuario();
@@ -110,6 +111,14 @@ export default function App() {
         element={
           <Protegida roles={['admin', 'cajero']}>
             <Turno />
+          </Protegida>
+        }
+      />
+      <Route
+        path="/admin/reportes"
+        element={
+          <Protegida roles={['admin', 'cajero']}>
+            <Reportes />
           </Protegida>
         }
       />

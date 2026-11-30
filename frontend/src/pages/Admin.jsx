@@ -7,6 +7,7 @@ const PANTALLAS = [
   { ruta: '/admin/usuarios', nombre: 'Usuarios', detalle: 'Meseros, cajeros, bartenders y sus PIN' },
   { ruta: '/admin/insumos', nombre: 'Insumos de preparados', detalle: 'Limón, hielo, jarabe… lo que llevan los tragos' },
   { ruta: '/admin/inventario', nombre: 'Inventario', detalle: 'Stock, compras, mermas, ajustes e historial' },
+  { ruta: '/admin/reportes', nombre: 'Reportes', detalle: 'Ventas, márgenes, meseros, caja, inventario y anulaciones' },
 ];
 
 export default function Admin() {

@@ -34,7 +34,12 @@ export default function Turno() {
       <header className="encabezado">
         <button className="redondo" aria-label="Volver a mesas" onClick={() => navigate('/mesas')}>‹</button>
         <div className="crece">
-          <h1 className="titulo">Caja</h1>
+          <h1 className="titulo">
+            Caja{' '}
+            <button className="enlace ambar pequeno" onClick={() => navigate('/admin/reportes')}>
+              Reportes
+            </button>
+          </h1>
           <p className="subtitulo">
             {resumen ? `Turno abierto ${hora(resumen.abierto_en)} · ${resumen.cajero}` : resumen === null ? 'Caja cerrada' : ''}
           </p>

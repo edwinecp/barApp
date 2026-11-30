@@ -126,9 +126,12 @@ CREATE TABLE pedido_items (
   producto_id INT NOT NULL REFERENCES productos(id),
   cantidad INT NOT NULL DEFAULT 1 CHECK (cantidad > 0),
   precio_unit NUMERIC(12,2) NOT NULL,   -- precio congelado al vender
+  costo_unit NUMERIC(12,2),             -- costo de la receta al vender (migración 007)
   nota TEXT,
   estado TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente','listo','entregado','anulado')),
   motivo_anulacion TEXT,
+  anulado_por INT REFERENCES usuarios(id),  -- migración 007
+  anulado_en TIMESTAMPTZ,
   creado_por INT REFERENCES usuarios(id),
   creado_en TIMESTAMPTZ NOT NULL DEFAULT now()
 );

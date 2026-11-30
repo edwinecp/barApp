@@ -1,7 +1,7 @@
 # Urumita · Boutique de licores — sistema del bar
 
 Login con PIN, mesas por salón, pedidos a la barra en tiempo real, cobro con pago mixto,
-carta con fotos, inventario por botella y cuadre de caja por turno.
+carta con fotos, inventario por botella, cuadre de caja por turno, conteo de botellas y reportes.
 
 - **backend/**: Node.js + Express + Socket.io (API en el puerto 4000)
 - **frontend/**: React + Vite (app en el puerto 5173)
@@ -28,6 +28,12 @@ npm install
 npm run db:setup            # SOLO la primera vez: crea las tablas y la carta (BORRA lo que haya en bar_app)
 npm run db:migrate          # al actualizar el código: aplica los cambios de base pendientes sin borrar datos
 npm run dev                 # deja esta terminal abierta
+```
+
+Para probar los reportes con datos inventados (solo en una base de prueba, nunca con datos reales):
+
+```bash
+npm run db:setup && npm run db:demo   # 14 noches de demo; el demo se niega a correr si ya hay ventas
 ```
 
 ## 2. Frontend (en otra terminal)
@@ -68,6 +74,10 @@ Cámbialos en **Admin → Usuarios** antes de usar el sistema de verdad.
 4. El mesero toca **Pedir cuenta**; la cajera cobra (efectivo, tarjeta, Nequi, Daviplata, transferencia, mixto).
 5. Al final, **Caja → Cerrar caja**: cuenta el efectivo y lo recibido por cada medio; la app muestra
    la diferencia contra lo esperado y lo guarda.
+6. Después, **Contar botellas**: botellas cerradas + ml de la abierta. La diferencia queda en botellas,
+   en pesos y en tragos, y el inventario se corrige a lo contado.
+7. **Admin → Reportes** (la cajera, desde Caja): ventas por noche, hora, salón y medio de pago; productos
+   y márgenes; meseros y propinas; diferencias de caja e inventario; anulaciones. Cada sección baja a CSV.
 
 ## Cómo está armado el inventario
 
@@ -91,8 +101,11 @@ Cámbialos en **Admin → Usuarios** antes de usar el sistema de verdad.
 | PUT/DELETE | /api/carta/productos/:id/foto (GET sin sesión) | admin |
 | GET/POST/PATCH | /api/usuarios | admin |
 | GET/POST/PATCH | /api/insumos | admin |
-| GET | /api/inventario | admin, cajero |
-| GET/POST | /api/inventario/movimientos | admin |
+| GET | /api/inventario, /api/inventario/alertas | admin, cajero |
+| POST | /api/inventario/conteo | admin, cajero |
+| GET | /api/inventario/movimientos | admin, cajero |
+| POST | /api/inventario/movimientos | admin |
+| GET | /api/reportes?desde=&hasta= (el cajero ve solo sus turnos) | admin, cajero |
 | GET | /api/turnos/actual | todos |
 | POST | /api/turnos/abrir, /api/turnos/actual/cerrar | admin, cajero |
 | GET | /api/turnos/actual/resumen | admin, cajero |
@@ -105,6 +118,7 @@ Cámbialos en **Admin → Usuarios** antes de usar el sistema de verdad.
 
 Eventos en tiempo real (Socket.io): `mesas:update`, `barra:update`, `carta:update`, `turno:update`.
 
-## Próximo (Fase 3)
+## Próximo (Fase 4)
 
-Conteo físico de botellas al cierre, alertas de stock y reportes (ventas, márgenes, meseros, fugas).
+Extras según lo que el bar necesite: happy hour, combos, descuentos y cortesías, dividir cuenta, impresión,
+menú QR, reservas, factura electrónica y puesta en producción (ver docs/FASES.md).

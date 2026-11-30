@@ -1,6 +1,6 @@
 # BaresApp — Plan por fases
 
-Estado: **Fase 2 terminada** (Fase 1: login con PIN, mesas, pedidos, barra en tiempo real, cobro, traslados. Fase 2: admin de salones, carta con fotos, usuarios, inventario por botella con productos directos y preparados, compras con costo promedio, mermas, ajustes, turnos y cuadre de caja).
+Estado: **Fase 3 terminada** (Fase 3: conteo de botellas al cierre, alertas de stock, reportes con CSV y datos de demo. Fase 1: login con PIN, mesas, pedidos, barra en tiempo real, cobro, traslados. Fase 2: admin de salones, carta con fotos, usuarios, inventario por botella con productos directos y preparados, compras con costo promedio, mermas, ajustes, turnos y cuadre de caja).
 
 Cada fase lista sus pasos en orden. Hacer un paso, probarlo y seguir.
 
@@ -89,17 +89,17 @@ Objetivo: ver cuánto se vende, qué deja margen y dónde se pierde licor.
 
 ### Paso 3.3 — Reportes
 Rutas `GET /api/reportes/...?desde=&hasta=` (admin; el cajero solo ve su turno). Página `/admin/reportes` con filtros de fecha (hoy, ayer, esta semana, este mes, rango).
-- [ ] Ventas por noche/turno, por hora del día, por salón y por medio de pago.
-- [ ] Top productos (cantidad y valor) y productos con mayor y menor margen.
-- [ ] Ventas por mesero y propinas por mesero.
-- [ ] Diferencias de caja por turno.
-- [ ] Diferencias de inventario por turno e insumo (de `conteos`), en pesos.
-- [ ] Anulaciones y descuentos por usuario con su motivo.
-- [ ] Gráficos simples (barras/líneas) sin librerías pesadas, o con una liviana; tablas exportables a CSV.
+- [x] Ventas por noche/turno, por hora del día, por salón y por medio de pago.
+- [x] Top productos (cantidad y valor) y productos con mayor y menor margen.
+- [x] Ventas por mesero y propinas por mesero.
+- [x] Diferencias de caja por turno.
+- [x] Diferencias de inventario por turno e insumo (de `conteos`), en pesos.
+- [x] Anulaciones y descuentos por usuario con su motivo.
+- [x] Gráficos simples (barras/líneas) sin librerías pesadas, o con una liviana; tablas exportables a CSV.
 
 ### Paso 3.4 — Cierre de la fase
-- [ ] Probar con datos de varias noches (crear un script de datos de demo si hace falta).
-- [ ] Actualizar `README.md`.
+- [x] Probar con datos de varias noches (crear un script de datos de demo si hace falta).
+- [x] Actualizar `README.md`.
 
 ---
 

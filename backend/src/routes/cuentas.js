@@ -108,8 +108,12 @@ router.post('/:id/items', atienden, async (req, res) => {
       const p = await db.query('SELECT precio FROM productos WHERE id = $1 AND activo', [it.producto_id]);
       if (!p.rows[0]) throw httpError(400, 'Uno de los productos ya no está disponible');
       const item = await db.query(
-        `INSERT INTO pedido_items (cuenta_id, producto_id, cantidad, precio_unit, nota, creado_por)
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+        // costo_unit: el costo de la receta queda congelado al vender, igual que el precio
+        `INSERT INTO pedido_items (cuenta_id, producto_id, cantidad, precio_unit, nota, creado_por, costo_unit)
+         VALUES ($1, $2, $3, $4, $5, $6,
+                 (SELECT ROUND(SUM(r.cantidad * i.costo_unidad), 2) FROM recetas r
+                  JOIN insumos i ON i.id = r.insumo_id WHERE r.producto_id = $2))
+         RETURNING id`,
         [req.params.id, it.producto_id, cantidad, p.rows[0].precio, it.nota?.trim() || null, req.user.id],
       );
       // Descontar inventario según la receta (sin receta no descuenta; el stock puede quedar negativo)
@@ -146,9 +150,9 @@ router.post('/:id/items/:itemId/anular', cobran, async (req, res) => {
   await tx(async (db) => {
     await cuentaAbierta(db, req.params.id);
     const { rowCount } = await db.query(
-      `UPDATE pedido_items SET estado = 'anulado', motivo_anulacion = $1
+      `UPDATE pedido_items SET estado = 'anulado', motivo_anulacion = $1, anulado_por = $4, anulado_en = now()
        WHERE id = $2 AND cuenta_id = $3 AND estado <> 'anulado'`,
-      [motivo, req.params.itemId, req.params.id],
+      [motivo, req.params.itemId, req.params.id, req.user.id],
     );
     if (!rowCount) throw httpError(404, 'Producto no encontrado en la cuenta');
     // Devolver al stock exactamente lo que descontó la venta (aunque la receta haya cambiado después)
