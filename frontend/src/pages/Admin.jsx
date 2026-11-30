@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 const PANTALLAS = [
   { ruta: '/admin/salones', nombre: 'Salones y mesas', detalle: 'Crear, ordenar, abrir y cerrar salones; mesas' },
   { ruta: '/admin/carta', nombre: 'Carta', detalle: 'Categorías, productos y precios' },
+  { ruta: '/admin/usuarios', nombre: 'Usuarios', detalle: 'Meseros, cajeros, bartenders y sus PIN' },
 ];
 
 export default function Admin() {

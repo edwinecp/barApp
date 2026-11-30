@@ -29,10 +29,10 @@ El backend ya existe (`/api/salones`, rol admin). Falta la pantalla.
 - [x] Página `/admin/carta`: lista por categoría, editar precio en línea, activar/desactivar.
 
 ### Paso 2.3 — Admin de usuarios
-- [ ] Rutas `GET/POST/PATCH /api/usuarios` (admin): nombre, rol, activo y cambio de PIN (4 dígitos, guardado con bcrypt).
-- [ ] Validar que el PIN no lo tenga otro usuario activo (comparar con bcrypt contra los activos).
-- [ ] No permitir desactivar al último admin activo.
-- [ ] Página `/admin/usuarios`.
+- [x] Rutas `GET/POST/PATCH /api/usuarios` (admin): nombre, rol, activo y cambio de PIN (4 dígitos, guardado con bcrypt).
+- [x] Validar que el PIN no lo tenga otro usuario activo (comparar con bcrypt contra los activos).
+- [x] No permitir desactivar al último admin activo.
+- [x] Página `/admin/usuarios`.
 
 ### Paso 2.4 — Insumos y recetas
 Las tablas `insumos` y `recetas` ya existen.
