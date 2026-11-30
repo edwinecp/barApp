@@ -14,6 +14,7 @@ export default function Cobro() {
   const [error, setError] = useState('');
   const [cobrando, setCobrando] = useState(false);
   const [descuento, setDescuento] = useState(null); // formulario abierto: { tipo, valor, motivo }
+  const [aparte, setAparte] = useState(null); // dividiendo por productos: { [item_id]: cantidad }
 
   const cargar = useCallback(async () => {
     try {
@@ -92,6 +93,24 @@ export default function Cobro() {
     }
   }
 
+  // Partes iguales: N pagos del mismo valor (los pesos que sobran van en el primero)
+  function partesIguales(n) {
+    const parte = Math.floor(totalPagar / n);
+    setPagos(Array.from({ length: n }, (_, i) => ({ metodo: 'efectivo', monto: String(i === 0 ? totalPagar - parte * (n - 1) : parte) })));
+  }
+
+  // Por productos: lo elegido pasa a una cuenta aparte, que se cobra primero
+  async function pasarAparte() {
+    const items = Object.entries(aparte).filter(([, k]) => k > 0).map(([item_id, cantidad]) => ({ item_id: Number(item_id), cantidad }));
+    try {
+      const { data } = await api.post(`/cuentas/${id}/dividir`, { items });
+      setAparte(null);
+      navigate(`/cobro/${data.id}`);
+    } catch (e) {
+      setError(mensajeError(e));
+    }
+  }
+
   async function confirmar() {
     setCobrando(true);
     setError('');
@@ -144,22 +163,44 @@ export default function Cobro() {
               {i.cortesia_motivo && <span className="ambar pequeno"> · cortesía: {i.cortesia_motivo}</span>}
               {!i.cortesia_motivo && i.nota && <span className="tenue pequeno"> · {i.nota}</span>}
             </span>
-            <span className="fila">
-              {i.precio_unit === 0 && i.precio_lista > 0 && <s className="tenue pequeno">{dinero(i.cantidad * i.precio_lista)}</s>}
-              {dinero(i.cantidad * i.precio_unit)}
-              {!cerrada && i.precio_unit > 0 && (
-                <button className="enlace" aria-label={`Cortesía: ${i.nombre}`} title="Dar de cortesía" onClick={() => cortesia(i)}>
-                  🎁
+            {aparte ? (
+              <span className="fila" role="group" aria-label={`Cuántos ${i.nombre} pasan a la cuenta aparte`}>
+                <button className="cantidad" aria-label="Uno menos" onClick={() => setAparte({ ...aparte, [i.id]: Math.max((aparte[i.id] ?? 0) - 1, 0) })}>
+                  −
                 </button>
-              )}
-              {!cerrada && (
-                <button className="enlace" aria-label={`Anular ${i.nombre}`} title="Anular" onClick={() => anular(i)}>
-                  ✕
+                <span className={aparte[i.id] ? 'negrita ambar' : 'tenue'}>{aparte[i.id] ?? 0}</span>
+                <button className="cantidad" aria-label="Uno más" onClick={() => setAparte({ ...aparte, [i.id]: Math.min((aparte[i.id] ?? 0) + 1, i.cantidad) })}>
+                  +
                 </button>
-              )}
-            </span>
+              </span>
+            ) : (
+              <span className="fila">
+                {i.precio_unit === 0 && i.precio_lista > 0 && <s className="tenue pequeno">{dinero(i.cantidad * i.precio_lista)}</s>}
+                {dinero(i.cantidad * i.precio_unit)}
+                {!cerrada && i.precio_unit > 0 && (
+                  <button className="enlace" aria-label={`Cortesía: ${i.nombre}`} title="Dar de cortesía" onClick={() => cortesia(i)}>
+                    🎁
+                  </button>
+                )}
+                {!cerrada && (
+                  <button className="enlace" aria-label={`Anular ${i.nombre}`} title="Anular" onClick={() => anular(i)}>
+                    ✕
+                  </button>
+                )}
+              </span>
+            )}
           </div>
         ))}
+        {aparte && (
+          <div className="fila">
+            <button className="boton principal chico" disabled={!Object.values(aparte).some((k) => k > 0)} onClick={pasarAparte}>
+              Pasar a cuenta aparte
+              {Object.values(aparte).some((k) => k > 0) &&
+                ` · ${dinero(items.reduce((s, i) => s + (aparte[i.id] ?? 0) * i.precio_unit, 0))}`}
+            </button>
+            <button className="enlace" onClick={() => setAparte(null)}>Cancelar</button>
+          </div>
+        )}
         <hr />
         <div className="fila-precio tenue">
           <span>Consumo</span>
@@ -244,6 +285,17 @@ export default function Cobro() {
 
       {!cerrada && (
         <>
+          <div className="dividir">
+            <span className="tenue pequeno">Dividir:</span>
+            {[2, 3, 4].map((n) => (
+              <button key={n} className="chip" onClick={() => partesIguales(n)} aria-label={`En ${n} partes iguales`}>
+                ÷ {n}
+              </button>
+            ))}
+            <button className="chip" onClick={() => setAparte(aparte ? null : {})} aria-pressed={Boolean(aparte)}>
+              Por productos
+            </button>
+          </div>
           <h2 className="subtitulo">MEDIO DE PAGO</h2>
           <div className="metodos">
             {METODOS.map(([valor, nombre]) => (

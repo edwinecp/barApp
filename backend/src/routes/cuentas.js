@@ -246,6 +246,68 @@ router.delete('/:id/descuento', cobran, async (req, res) => {
   res.json(await cargarCuenta(req.params.id));
 });
 
+// POST /api/cuentas/:id/dividir  { items: [{ item_id, cantidad }] } → { id } de la cuenta aparte
+// Pasa productos (o parte de una línea) a una cuenta nueva que se cobra por separado.
+router.post('/:id/dividir', atienden, async (req, res) => {
+  const pedidos = Array.isArray(req.body?.items) ? req.body.items.filter((it) => Number(it.cantidad) > 0) : [];
+  if (!pedidos.length) throw httpError(400, 'Elige qué productos pasan a la cuenta aparte');
+
+  const nueva = await tx(async (db) => {
+    await cuentaAbierta(db, req.params.id);
+    const cuenta = await cargarCuenta(req.params.id, db);
+    const vigentes = cuenta.items.filter((i) => i.estado !== 'anulado');
+    let quedan = vigentes.reduce((s, i) => s + i.cantidad, 0);
+    for (const it of pedidos) {
+      const item = vigentes.find((i) => i.id === Number(it.item_id));
+      if (!item) throw httpError(400, 'Uno de los productos no está en la cuenta');
+      if (!Number.isInteger(Number(it.cantidad)) || Number(it.cantidad) > item.cantidad) throw httpError(400, `Revisa la cantidad de ${item.nombre}`);
+      quedan -= Number(it.cantidad);
+    }
+    if (quedan <= 0) throw httpError(400, 'Deja al menos un producto en la cuenta original');
+
+    const nombre = `${cuenta.mesa_nombre ? `Mesa ${cuenta.mesa_nombre}` : cuenta.nombre_cliente} · aparte`;
+    const { rows } = await db.query(
+      `INSERT INTO cuentas (salon_id, nombre_cliente, mesero_id, turno_id, estado, cuenta_padre_id)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [cuenta.salon_id, nombre, cuenta.mesero_id, cuenta.turno_id, cuenta.estado, cuenta.id],
+    );
+    const nuevaId = rows[0].id;
+
+    for (const it of pedidos) {
+      const k = Number(it.cantidad);
+      const item = vigentes.find((i) => i.id === Number(it.item_id));
+      if (k === item.cantidad) {
+        await db.query('UPDATE pedido_items SET cuenta_id = $2 WHERE id = $1', [item.id, nuevaId]);
+        continue;
+      }
+      // Parte de una línea: se parte en dos (misma venta, mismo precio y costo congelados)
+      await db.query('UPDATE pedido_items SET cantidad = cantidad - $2 WHERE id = $1', [item.id, k]);
+      const copia = await db.query(
+        `INSERT INTO pedido_items (cuenta_id, producto_id, cantidad, precio_unit, costo_unit, precio_lista, promocion_id,
+                                   nota, estado, creado_por, creado_en, cortesia_motivo, cortesia_por, cortesia_en)
+         SELECT $2, producto_id, $3, precio_unit, costo_unit, precio_lista, promocion_id,
+                nota, estado, creado_por, creado_en, cortesia_motivo, cortesia_por, cortesia_en
+         FROM pedido_items WHERE id = $1 RETURNING id`,
+        [item.id, nuevaId, k],
+      );
+      // y el inventario que descontó la venta se reparte igual, para que anular cualquiera de las dos devuelva lo justo
+      await db.query(
+        `WITH v AS (
+           UPDATE movimientos_inv SET cantidad = cantidad * ($2::numeric - $3) / $2
+           WHERE tipo = 'venta' AND referencia_id = $1
+           RETURNING insumo_id, cantidad * $3 / ($2::numeric - $3) AS parte, usuario_id, creado_en
+         )
+         INSERT INTO movimientos_inv (insumo_id, tipo, cantidad, referencia_id, usuario_id, creado_en)
+         SELECT insumo_id, 'venta', parte, $4, usuario_id, creado_en FROM v`,
+        [item.id, item.cantidad, k, copia.rows[0].id],
+      );
+    }
+    return nuevaId;
+  });
+  avisar(req, 'mesas:update', 'barra:update');
+  res.status(201).json({ id: nueva });
+});
+
 // POST /api/cuentas/:id/trasladar  { mesa_id }
 router.post('/:id/trasladar', atienden, async (req, res) => {
   const mesaId = req.body?.mesa_id;

@@ -207,3 +207,4 @@ input[type='number']::-webkit-inner-spin-button, input[type='number']::-webkit-o
 .enlace.izquierda { align-self: flex-start; padding-left: 0; }
 .formulario.descuento { padding: 8px 0; border-top: 1px dashed var(--borde); border-bottom: 1px dashed var(--borde); }
 .fila-precio > span:last-child { white-space: nowrap; }
+.dividir { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

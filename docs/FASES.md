@@ -121,7 +121,7 @@ Cada punto es independiente; se pueden hacer en el orden que el bar necesite.
 - [x] Descuento por porcentaje o valor, y cortesía de un ítem (precio 0), solo cajero/admin y con motivo obligatorio. Aparecen en el reporte de anulaciones y descuentos.
 
 ### 4.4 — Dividir cuenta
-- [ ] Dividir por ítems (crear cuenta hija con los ítems elegidos) o en partes iguales (varios pagos).
+- [x] Dividir por ítems (crear cuenta hija con los ítems elegidos) o en partes iguales (varios pagos).
 
 ### 4.5 — Impresión
 - [ ] Impresión de precuenta y comanda en impresora térmica de 80 mm (vía el navegador con hoja de estilo de impresión, o con un pequeño servicio local ESC/POS).
