@@ -30,7 +30,8 @@ Abre `backend/.env` y pon tu usuario y contraseña de PostgreSQL en `DATABASE_UR
 
 ```bash
 npm install
-npm run db:setup            # crea las tablas y los datos de prueba (BORRA lo que haya)
+npm run db:setup            # SOLO la primera vez: crea las tablas y los datos de prueba (BORRA lo que haya)
+npm run db:migrate          # al actualizar el código: aplica los cambios de base pendientes sin borrar datos
 npm run dev                 # deja esta terminal abierta
 ```
 

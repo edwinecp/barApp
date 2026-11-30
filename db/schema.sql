@@ -4,7 +4,13 @@
 SET search_path TO bar_app;  -- nunca en public: la base es compartida con Futarix
 
 DROP TABLE IF EXISTS promociones, conteos, movimientos_inv, pagos, pedido_items, cuentas,
-  turnos, recetas, insumos, productos, categorias, salon_meseros, mesas, salones, usuarios CASCADE;
+  turnos, recetas, insumos, productos, categorias, salon_meseros, mesas, salones, usuarios, migraciones CASCADE;
+
+-- Migraciones ya aplicadas (db/migraciones). db:setup las marca todas, porque este archivo ya las incluye.
+CREATE TABLE migraciones (
+  nombre TEXT PRIMARY KEY,
+  aplicada_en TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
 CREATE TABLE usuarios (
   id SERIAL PRIMARY KEY,

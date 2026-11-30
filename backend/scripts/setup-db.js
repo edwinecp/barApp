@@ -30,6 +30,10 @@ try {
       await bcrypt.hash(pin, 10),
     ]);
   }
+  // schema.sql ya trae todos los cambios: marcar las migraciones existentes como aplicadas
+  const migraciones = (await fs.readdir(path.join(carpetaDb, 'migraciones'))).filter((f) => f.endsWith('.sql'));
+  for (const nombre of migraciones) await client.query('INSERT INTO migraciones (nombre) VALUES ($1)', [nombre]);
+
   console.log('✔ Base de datos lista. PINs de prueba:');
   for (const [nombre, rol, pin] of usuarios) console.log(`   ${pin}  ${nombre} (${rol})`);
 } catch (err) {

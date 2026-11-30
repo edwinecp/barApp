@@ -10,11 +10,10 @@ export const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL,
   // Supabase exige SSL; su certificado no está en el almacén de Node
   ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+  // Todas las tablas viven en su propio esquema (la base es compartida con Futarix).
+  // Sin "public" en la ruta: así un DROP nunca puede tocar tablas de otro proyecto.
+  options: `-c search_path=${esquema}`,
 });
-
-// Todas las tablas viven en su propio esquema (la base es compartida con Futarix).
-// Sin "public" en la ruta: así un DROP nunca puede tocar tablas de otro proyecto.
-pool.on('connect', (client) => client.query(`SET search_path TO "${esquema}"`));
 
 export const query = (text, params) => pool.query(text, params);
 
