@@ -27,16 +27,21 @@ export default function Pedido() {
     }
   }, [id]);
 
-  useEffect(() => {
-    cargarCuenta();
+  const cargarCarta = useCallback(() => {
     api
       .get('/carta')
       .then(({ data }) => {
         setCarta(data);
-        setCategoriaId(data[0]?.id ?? null);
+        setCategoriaId((actual) => actual ?? data[0]?.id ?? null);
       })
       .catch((e) => setError(mensajeError(e)));
-  }, [cargarCuenta]);
+  }, []);
+
+  useEffect(() => {
+    cargarCuenta();
+    cargarCarta();
+  }, [cargarCuenta, cargarCarta]);
+  useEvento('carta:update', cargarCarta);
   useEvento('mesas:update', cargarCuenta);
   useEvento('barra:update', cargarCuenta);
 

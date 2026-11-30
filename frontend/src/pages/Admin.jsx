@@ -1,7 +1,10 @@
 import { Link } from 'react-router-dom';
 
 // Menú de administración. Cada paso de la Fase 2 agrega aquí su pantalla.
-const PANTALLAS = [{ ruta: '/admin/salones', nombre: 'Salones y mesas', detalle: 'Crear, ordenar, abrir y cerrar salones; mesas' }];
+const PANTALLAS = [
+  { ruta: '/admin/salones', nombre: 'Salones y mesas', detalle: 'Crear, ordenar, abrir y cerrar salones; mesas' },
+  { ruta: '/admin/carta', nombre: 'Carta', detalle: 'Categorías, productos y precios' },
+];
 
 export default function Admin() {
   return (

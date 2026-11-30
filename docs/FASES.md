@@ -25,8 +25,8 @@ El backend ya existe (`/api/salones`, rol admin). Falta la pantalla.
 - [x] Enlace "Admin" en la pantalla de Mesas visible solo para admin, con un menú hacia todas las pantallas de admin.
 
 ### Paso 2.2 — Admin de carta (categorías y productos)
-- [ ] Rutas `POST/PATCH /api/carta/categorias`, `POST/PATCH /api/carta/productos` (admin). Productos: nombre, categoría, precio, activo. Nunca borrar, solo desactivar.
-- [ ] Página `/admin/carta`: lista por categoría, editar precio en línea, activar/desactivar.
+- [x] Rutas `POST/PATCH /api/carta/categorias`, `POST/PATCH /api/carta/productos` (admin). Productos: nombre, categoría, precio, activo. Nunca borrar, solo desactivar.
+- [x] Página `/admin/carta`: lista por categoría, editar precio en línea, activar/desactivar.
 
 ### Paso 2.3 — Admin de usuarios
 - [ ] Rutas `GET/POST/PATCH /api/usuarios` (admin): nombre, rol, activo y cambio de PIN (4 dígitos, guardado con bcrypt).

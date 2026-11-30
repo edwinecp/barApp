@@ -142,7 +142,8 @@ hr { border: 0; border-top: 1px solid #2e2823; margin: 6px 0; }
 .acciones { display: flex; gap: 8px; flex-wrap: wrap; }
 .fila .campo { min-width: 0; }
 .campo.numero { width: 64px; flex: none; text-align: center; }
-.producto.inactivo { opacity: 0.55; }
+.producto.inactivo > :not(button) { opacity: 0.55; }
 a.producto, a.redondo { color: inherit; text-decoration: none; }
 a.redondo { display: grid; place-items: center; }
 .grande-texto { font-size: 17px; }
+.campo.precio { width: 96px; flex: none; text-align: right; }
