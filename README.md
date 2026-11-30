@@ -63,16 +63,17 @@ Cámbialos en **Admin → Usuarios** antes de usar el sistema de verdad.
 
 ## Publicar (Vercel + Render + Supabase)
 
-- **Frontend → Vercel**: Add New → Project → este repositorio. *Root Directory*:  (Vercel detecta Vite).
-  Variable de entorno:  = la dirección del backend en Render (sin  al final).
-   ya hace que las rutas como  o  abran al recargar.
-- **Backend → Render**: New → Blueprint → este repositorio (usa ). Pide   (la misma de ) y  (la dirección de Vercel).  se genera solo.
+- **Frontend → Vercel**: Add New → Project → este repositorio. *Root Directory*: `frontend` (Vercel detecta Vite).
+  Variable de entorno: `VITE_API_URL` = la dirección del backend en Render (sin `/` al final).
+  `frontend/vercel.json` ya hace que las rutas como `/menu` o `/mesas` abran al recargar.
+- **Backend → Render**: New → Blueprint → este repositorio (usa `render.yaml`). Pide `DATABASE_URL`
+  (la misma de `backend/.env`) y `FRONTEND_URL` (la dirección de Vercel). `JWT_SECRET` se genera solo.
   El backend no puede ir en Vercel: es un servidor siempre encendido con tiempo real (Socket.io).
-- **Base → Supabase**, esquema . Para probar en tu PC sin tocar los datos reales, en
-   pon  y corre .
--  se niega a correr si el esquema ya tiene ventas (para no borrarlas por error).
-  Solo con .
-- Al actualizar el código con cambios de base:  (desde tu PC, con el  de producción).
+- **Base → Supabase**, esquema `bar_app`. Para probar en tu PC sin tocar los datos reales, en
+  `backend/.env` pon `DB_SCHEMA=bar_app_dev` y corre `npm run db:setup`.
+- `npm run db:setup` se niega a correr si el esquema ya tiene ventas (para no borrarlas por error).
+  Solo con `npm run db:setup -- --borrar-todo`.
+- Al actualizar el código con cambios de base: `npm run db:migrate` (desde tu PC, con el `.env` de producción).
 
 ## Pruebas automáticas
 
