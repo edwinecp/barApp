@@ -32,3 +32,12 @@ export function existencias(stock, unidad, contenido) {
 // Costo de una botella o unidad: "$ 45.000 / bot."; sin contenido, por ml / unid. / g
 export const costoPor = (costoUnidadValor, unidad, contenido) =>
   contenido ? `${dinero(costoUnidadValor * contenido)} / bot.` : costoUnidad(costoUnidadValor, unidad);
+
+export const METODOS = [
+  ['efectivo', 'Efectivo'],
+  ['tarjeta', 'Tarjeta'],
+  ['nequi', 'Nequi'],
+  ['daviplata', 'Daviplata'],
+  ['transferencia', 'Transferencia'],
+];
+export const nombreMetodo = Object.fromEntries(METODOS);

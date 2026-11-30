@@ -66,10 +66,15 @@ router.post('/', atienden, async (req, res) => {
   }
 
   try {
+    // La cuenta queda en el turno abierto. FOR SHARE: si en este instante están cerrando la caja,
+    // espera; y si la cerraron, no encuentra turno y no abre la cuenta.
     const { rows } = await query(
-      'INSERT INTO cuentas (salon_id, mesa_id, nombre_cliente, mesero_id) VALUES ($1, $2, $3, $4) RETURNING id',
+      `INSERT INTO cuentas (salon_id, mesa_id, nombre_cliente, mesero_id, turno_id)
+       SELECT $1, $2, $3, $4, t.id FROM turnos t WHERE t.cerrado_en IS NULL FOR SHARE
+       RETURNING id`,
       [salonId, mesa_id || null, nombre_cliente?.trim() || null, req.user.id],
     );
+    if (!rows[0]) throw httpError(400, 'La caja no está abierta');
     avisar(req, 'mesas:update');
     res.status(201).json({ id: rows[0].id });
   } catch (e) {

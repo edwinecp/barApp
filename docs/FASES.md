@@ -1,6 +1,6 @@
 # BaresApp — Plan por fases
 
-Estado: **Fase 1 terminada** (login con PIN, mesas por salón, pedidos, pantalla de barra en tiempo real, cobro con pago mixto, traslados).
+Estado: **Fase 2 terminada** (Fase 1: login con PIN, mesas, pedidos, barra en tiempo real, cobro, traslados. Fase 2: admin de salones, carta con fotos, usuarios, inventario por botella con productos directos y preparados, compras con costo promedio, mermas, ajustes, turnos y cuadre de caja).
 
 Cada fase lista sus pasos en orden. Hacer un paso, probarlo y seguir.
 
@@ -55,21 +55,21 @@ Las tablas `insumos` y `recetas` ya existen.
 - [x] Página `/admin/inventario`: tabla de stock con alerta visual si stock < mínimo; botones "Registrar compra" y "Merma / ajuste"; historial de movimientos por insumo.
 
 ### Paso 2.7 — Turnos y cuadre de caja
-- [ ] Rutas `/api/turnos` (admin, cajero):
+- [x] Rutas `/api/turnos` (admin, cajero):
   - `GET /actual` → turno abierto o `null`.
   - `POST /abrir { base_inicial }` → solo un turno abierto a la vez.
   - `GET /actual/resumen` → ventas por medio de pago, propinas, número de cuentas, cuentas abiertas.
   - `POST /actual/cerrar { efectivo_contado, contados: { tarjeta, nequi, daviplata, transferencia }, notas }`.
-- [ ] Toda cuenta nueva se asocia al turno abierto (`cuentas.turno_id`). Si no hay turno abierto, **no** se pueden abrir cuentas: mensaje "La caja no está abierta".
-- [ ] No se puede cerrar turno con cuentas abiertas o por cobrar.
-- [ ] Efectivo esperado = base inicial + pagos en efectivo del turno. Guardar lo contado y mostrar la diferencia.
-- [ ] Migración: tabla `turno_cierres (turno_id, metodo, esperado, contado)` para guardar el cuadre de cada medio.
-- [ ] Página `/turno`: si no hay turno → formulario de apertura con base; si hay → resumen en vivo y formulario de cierre como la pantalla 6 del mockup (esperado vs contado por medio, diferencia en rojo si falta).
-- [ ] Pestaña "Turno" en la navegación de Mesas para cajero y admin.
+- [x] Toda cuenta nueva se asocia al turno abierto (`cuentas.turno_id`). Si no hay turno abierto, **no** se pueden abrir cuentas: mensaje "La caja no está abierta".
+- [x] No se puede cerrar turno con cuentas abiertas o por cobrar.
+- [x] Efectivo esperado = base inicial + pagos en efectivo del turno. Guardar lo contado y mostrar la diferencia.
+- [x] Migración: tabla `turno_cierres (turno_id, metodo, esperado, contado)` para guardar el cuadre de cada medio.
+- [x] Página `/turno`: si no hay turno → formulario de apertura con base; si hay → resumen en vivo y formulario de cierre como la pantalla 6 del mockup (esperado vs contado por medio, diferencia en rojo si falta).
+- [x] Pestaña "Turno" en la navegación de Mesas para cajero y admin.
 
 ### Paso 2.8 — Cierre de la fase
-- [ ] Probar una noche completa: abrir turno → vender con recetas → anular un ítem → registrar compra → cerrar turno con diferencia.
-- [ ] Actualizar `README.md` y marcar esta fase como terminada.
+- [x] Probar una noche completa: abrir turno → vender con recetas → anular un ítem → registrar compra → cerrar turno con diferencia.
+- [x] Actualizar `README.md` y marcar esta fase como terminada.
 
 ---
 

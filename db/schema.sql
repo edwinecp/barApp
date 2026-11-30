@@ -3,7 +3,7 @@
 
 SET search_path TO bar_app;  -- nunca en public: la base es compartida con Futarix
 
-DROP TABLE IF EXISTS promociones, conteos, movimientos_inv, pagos, pedido_items, cuentas,
+DROP TABLE IF EXISTS promociones, conteos, movimientos_inv, pagos, pedido_items, cuentas, turno_cierres,
   turnos, recetas, insumos, productos, categorias, salon_meseros, mesas, salones, usuarios, migraciones CASCADE;
 
 -- Migraciones ya aplicadas (db/migraciones). db:setup las marca todas, porque este archivo ya las incluye.
@@ -86,7 +86,20 @@ CREATE TABLE turnos (
   cerrado_en TIMESTAMPTZ,
   base_inicial NUMERIC(12,2) NOT NULL,
   efectivo_contado NUMERIC(12,2),
-  notas TEXT
+  notas TEXT,
+  cerrado_por INT REFERENCES usuarios(id)   -- migración 005
+);
+-- Solo un turno abierto a la vez (migración 005)
+CREATE UNIQUE INDEX turnos_uno_abierto ON turnos ((true)) WHERE cerrado_en IS NULL;
+
+-- Cuadre de cada medio de pago al cerrar el turno (migración 005)
+CREATE TABLE turno_cierres (
+  turno_id INT NOT NULL REFERENCES turnos(id),
+  metodo TEXT NOT NULL CHECK (metodo IN ('efectivo','tarjeta','nequi','daviplata','transferencia')),
+  esperado NUMERIC(12,2) NOT NULL,
+  contado NUMERIC(12,2) NOT NULL,
+  diferencia NUMERIC(12,2) GENERATED ALWAYS AS (contado - esperado) STORED,
+  PRIMARY KEY (turno_id, metodo)
 );
 
 CREATE TABLE cuentas (
@@ -105,6 +118,7 @@ CREATE TABLE cuentas (
 CREATE UNIQUE INDEX cuentas_una_abierta_por_mesa
   ON cuentas (mesa_id)
   WHERE mesa_id IS NOT NULL AND estado IN ('abierta','por_cobrar');
+CREATE INDEX cuentas_turno ON cuentas (turno_id);  -- migración 005
 
 CREATE TABLE pedido_items (
   id SERIAL PRIMARY KEY,

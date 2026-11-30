@@ -6,9 +6,10 @@ import { httpError, avisar } from '../errores.js';
 const router = Router();
 const soloAdmin = auth(['admin']);
 
-// Costo de un producto según su receta (solo lo ve el admin). costo = NULL si no tiene receta.
+// Costo de un producto según su receta (solo lo ve el admin), en pesos enteros: el costo se guarda por ml
+// ($160.000 / 750 = 213,3333) y al multiplicar de vuelta sobran centavos. costo = NULL si no tiene receta.
 const COSTO = `,
-  (SELECT SUM(r.cantidad * i.costo_unidad) FROM recetas r JOIN insumos i ON i.id = r.insumo_id
+  (SELECT ROUND(SUM(r.cantidad * i.costo_unidad)) FROM recetas r JOIN insumos i ON i.id = r.insumo_id
    WHERE r.producto_id = p.id) AS costo`;
 
 // Stock propio de un producto directo (su insumo 1 a 1). Solo para el admin.

@@ -12,13 +12,15 @@ export default function Mesas() {
   const [nombreCliente, setNombreCliente] = useState('');
   const [mostrarNombre, setMostrarNombre] = useState(false);
   const [, setReloj] = useState(0);
+  const [turno, setTurno] = useState(undefined); // undefined = cargando, null = caja cerrada
   const navigate = useNavigate();
   const usuario = getUsuario();
 
   const cargar = useCallback(async () => {
     try {
-      const { data } = await api.get('/salones');
-      setSalones(data);
+      const [s, t] = await Promise.all([api.get('/salones'), api.get('/turnos/actual')]);
+      setSalones(s.data);
+      setTurno(t.data);
       setError('');
     } catch (e) {
       setError(mensajeError(e));
@@ -31,6 +33,7 @@ export default function Mesas() {
     return () => clearInterval(t);
   }, [cargar]);
   useEvento('mesas:update', cargar);
+  useEvento('turno:update', cargar);
 
   const visibles = salones.filter((s) => s.activo);
   const salon = visibles.find((s) => s.id === salonId) || visibles[0];
@@ -85,6 +88,11 @@ export default function Mesas() {
             <button className="enlace" onClick={salir}>
               Salir
             </button>
+            {puede('admin', 'cajero') && (
+              <button className="enlace ambar" onClick={() => navigate('/turno')}>
+                Caja
+              </button>
+            )}
             {puede('admin') && (
               <button className="enlace ambar" onClick={() => navigate('/admin')}>
                 Admin
@@ -126,6 +134,16 @@ export default function Mesas() {
       </div>
 
       {error && <p className="error" role="alert">{error}</p>}
+      {turno === null && (
+        <div className="aviso alerta" role="status">
+          <span>La caja está cerrada: no se pueden abrir mesas.</span>
+          {puede('admin', 'cajero') && (
+            <button className="boton principal chico" onClick={() => navigate('/turno')}>
+              Abrir caja
+            </button>
+          )}
+        </div>
+      )}
 
       <section className="cuadricula">
         {salon?.mesas

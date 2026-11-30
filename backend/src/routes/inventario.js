@@ -10,7 +10,7 @@ const router = Router();
 router.get('/', auth(['admin', 'cajero']), async (req, res) => {
   const { rows } = await query(
     `SELECT id, nombre, unidad, contenido, stock_actual, stock_minimo, costo_unidad, ${DE_PRODUCTO} AS de_producto,
-            GREATEST(stock_actual, 0) * costo_unidad AS valor,
+            ROUND(GREATEST(stock_actual, 0) * costo_unidad) AS valor,  -- en pesos enteros
             stock_actual < stock_minimo AS bajo
      FROM insumos i ORDER BY nombre`,
   );

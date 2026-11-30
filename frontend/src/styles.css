@@ -171,3 +171,10 @@ input[type='number']::-webkit-inner-spin-button, input[type='number']::-webkit-o
 .formulario .fila .campo { flex: 1; width: auto; }
 .formulario .fila .campo.numero { flex: none; width: 80px; }
 .formulario .fila .campo.precio { flex: none; width: 110px; }
+/* Cuadre de caja: medio · esperado · contado · diferencia */
+.cuadre { display: grid; grid-template-columns: 1fr 1fr 1.15fr 0.95fr; gap: 8px; align-items: center; font-size: 14px; }
+.cuadre .campo { height: 40px; width: 100%; min-width: 0; padding: 0 8px; text-align: right; }
+.cuadre > span:nth-child(2), .cuadre > span:last-child { text-align: right; }
+.cuadre.cabecera { margin-top: 4px; }
+.fila-precio.total span.rojo { color: var(--rojo); }
+.aviso.alerta { border: 1px solid var(--rojo); color: var(--rojo); display: flex; align-items: center; justify-content: space-between; gap: 10px; }

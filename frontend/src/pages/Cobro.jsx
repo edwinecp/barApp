@@ -2,16 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { getUsuario } from '../sesion.js';
-import { dinero } from '../formato.js';
-
-const METODOS = [
-  ['efectivo', 'Efectivo'],
-  ['tarjeta', 'Tarjeta'],
-  ['nequi', 'Nequi'],
-  ['daviplata', 'Daviplata'],
-  ['transferencia', 'Transferencia'],
-];
-const nombreMetodo = Object.fromEntries(METODOS);
+import { dinero, METODOS, nombreMetodo } from '../formato.js';
 
 export default function Cobro() {
   const { id } = useParams();
