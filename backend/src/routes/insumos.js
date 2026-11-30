@@ -20,10 +20,15 @@ const nombreRepetido = (e) => {
   throw e;
 };
 
-// GET /api/insumos → todos, con en cuántas recetas se usa cada uno
+// Stock propio de un producto directo (se edita desde la Carta, no como insumo suelto)
+export const DE_PRODUCTO = `EXISTS (SELECT 1 FROM recetas r JOIN productos p ON p.id = r.producto_id
+                                   WHERE r.insumo_id = i.id AND p.tipo = 'directo')`;
+
+// GET /api/insumos → todos, con en cuántas recetas se usa cada uno y si es el stock de un producto
 router.get('/', soloAdmin, async (req, res) => {
   const { rows } = await query(
-    `SELECT i.*, (SELECT count(*) FROM recetas r WHERE r.insumo_id = i.id) AS en_recetas
+    `SELECT i.*, (SELECT count(*) FROM recetas r WHERE r.insumo_id = i.id) AS en_recetas,
+            ${DE_PRODUCTO} AS de_producto
      FROM insumos i ORDER BY i.nombre`,
   );
   res.json(rows);
@@ -48,6 +53,8 @@ router.post('/', soloAdmin, async (req, res) => {
 // PATCH /api/insumos/:id  { nombre?, unidad?, stock_minimo?, costo_unidad? }  (el stock no se edita aquí)
 router.patch('/:id', soloAdmin, async (req, res) => {
   const { unidad } = req.body ?? {};
+  const propio = await query(`SELECT ${DE_PRODUCTO} AS si FROM insumos i WHERE i.id = $1`, [req.params.id]);
+  if (propio.rows[0]?.si) throw httpError(400, 'Este es el stock de un producto: se edita desde la Carta');
   if (unidad !== undefined) {
     if (!UNIDADES.includes(unidad)) throw httpError(400, 'Elige la unidad: ml, unidad o g');
     // Cambiar la unidad de un insumo en uso cambiaría el sentido de las recetas y del stock

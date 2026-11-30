@@ -17,3 +17,18 @@ export const cantidad = (n, unidad) => `${numero.format(Number(n) || 0)} ${unida
 
 // Costo por ml / unidad / g, con centavos si los tiene ($106,67)
 export const costoUnidad = (n, unidad) => `${pesosFino.format(Number(n) || 0)} / ${unidad === 'unidad' ? 'unid.' : unidad}`;
+
+// Stock de una botella guardado en ml → "12 bot." o "11 bot. + 690 ml". Sin contenido: "24 unid." / "3.000 ml"
+export function existencias(stock, unidad, contenido) {
+  if (!contenido) return cantidad(stock, unidad);
+  const n = Number(stock) || 0;
+  const botellas = Math.trunc(n / contenido);
+  const resto = Math.round((n - botellas * contenido) * 100) / 100;
+  if (!resto) return `${numero.format(botellas)} bot.`;
+  if (!botellas) return `${numero.format(resto)} ml`;
+  return `${numero.format(botellas)} bot. ${resto < 0 ? "−" : "+"} ${numero.format(Math.abs(resto))} ml`;
+}
+
+// Costo de una botella o unidad: "$ 45.000 / bot."; sin contenido, por ml / unid. / g
+export const costoPor = (costoUnidadValor, unidad, contenido) =>
+  contenido ? `${dinero(costoUnidadValor * contenido)} / bot.` : costoUnidad(costoUnidadValor, unidad);

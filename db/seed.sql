@@ -19,10 +19,13 @@ INSERT INTO mesas (salon_id, nombre, capacidad)
 SELECT (SELECT id FROM salones WHERE nombre = 'Terraza'), 'T' || n, 4 FROM generate_series(1, 6) AS n;
 
 -- ── Carta de Urumita ─────────────────────────────────────────────────────
--- Cada fila: categoría, producto, precio, insumo que descuenta, unidad del insumo, cantidad por venta.
--- Los licores se controlan en ml (una botella de 750 ml descuenta 750), así se pueden vender
--- botellas y tragos de la misma botella. Si no dice el tamaño, se asumió 750 ml.
--- Los costos de los insumos quedan en 0: llénalos en Admin → Insumos para ver el margen real.
+-- Cada fila: categoría, producto, precio, (referencia), unidad, contenido.
+-- Todo lo que trae insumo es producto "directo": se compra y vende tal cual y tiene su propio stock
+-- (cada presentación aparte: el Antioqueño 375 y el 750 son botellas distintas en la bodega).
+-- Las botellas se guardan en ml con su contenido (750, 700, 375), así se ven como botellas y
+-- más adelante se pueden vender tragos de una botella abierta. Sin tamaño en la carta se asumió 750 ml.
+-- Sin insumo (Michelado) = "preparado": no descuenta inventario hasta que se le ponga receta.
+-- Los costos quedan en 0: se llenan solos al registrar compras en Admin → Inventario.
 CREATE TEMP TABLE carta_inicial (orden_cat INT, categoria TEXT, producto TEXT, precio NUMERIC, insumo TEXT, unidad TEXT, cantidad NUMERIC);
 
 INSERT INTO carta_inicial VALUES
@@ -108,21 +111,22 @@ INSERT INTO carta_inicial VALUES
 INSERT INTO categorias (nombre, orden)
 SELECT DISTINCT categoria, orden_cat FROM carta_inicial;
 
-INSERT INTO productos (categoria_id, nombre, precio)
-SELECT c.id, ci.producto, ci.precio FROM carta_inicial ci JOIN categorias c ON c.nombre = ci.categoria;
+INSERT INTO productos (categoria_id, nombre, precio, tipo)
+SELECT c.id, ci.producto, ci.precio, CASE WHEN ci.insumo IS NULL THEN 'preparado' ELSE 'directo' END
+FROM carta_inicial ci JOIN categorias c ON c.nombre = ci.categoria;
 
--- Stock mínimo de partida: 2 botellas de licor, 24 cervezas, 6 de lo demás. El stock empieza en 0:
--- se carga registrando el inventario real (compras / ajuste) en Admin → Inventario.
-INSERT INTO insumos (nombre, unidad, stock_minimo)
-SELECT DISTINCT ON (insumo) insumo, unidad,
-  CASE WHEN unidad = 'ml' THEN 1500 WHEN categoria = 'Cervezas' THEN 24 ELSE 6 END
-FROM carta_inicial WHERE insumo IS NOT NULL
-ORDER BY insumo;
+-- Stock propio de cada producto directo (mismo nombre). Mínimo de partida: 2 botellas, 24 cervezas,
+-- 6 de lo demás. El stock empieza en 0: se carga con "Ajuste / conteo" en Admin → Inventario.
+INSERT INTO insumos (nombre, unidad, contenido, stock_minimo)
+SELECT producto, unidad, CASE WHEN unidad = 'ml' THEN cantidad END,
+  CASE WHEN unidad = 'ml' THEN cantidad * 2 WHEN categoria = 'Cervezas' THEN 24 ELSE 6 END
+FROM carta_inicial WHERE insumo IS NOT NULL;
 
+-- Vender una botella descuenta su contenido; una unidad descuenta 1
 INSERT INTO recetas (producto_id, insumo_id, cantidad)
 SELECT p.id, i.id, ci.cantidad
 FROM carta_inicial ci
 JOIN productos p ON p.nombre = ci.producto
-JOIN insumos i ON i.nombre = ci.insumo;
+JOIN insumos i ON i.nombre = ci.producto;
 
 DROP TABLE carta_inicial;

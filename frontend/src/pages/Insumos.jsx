@@ -47,6 +47,8 @@ export default function Insumos() {
     }
   }
 
+  const sueltos = insumos.filter((i) => !i.de_producto); // los de productos directos se manejan en la Carta
+
   const formulario = (
     <form className="tarjeta" onSubmit={guardar}>
       <div className="negrita">{editando === 'nuevo' ? 'Nuevo insumo' : 'Editar insumo'}</div>
@@ -79,14 +81,20 @@ export default function Insumos() {
         <Link to="/admin" className="redondo" aria-label="Volver al menú de admin">‹</Link>
         <div>
           <h1 className="titulo">Insumos</h1>
-          <p className="subtitulo">{insumos.length} insumos · el stock cambia con compras y ventas</p>
+          <p className="subtitulo">Lo que se usa en preparados (limón, hielo, jarabe…)</p>
         </div>
       </header>
 
       {error && !editando && <p className="error" role="alert">{error}</p>}
 
       <div className="lista">
-        {insumos.map((i) =>
+        {!sueltos.length && (
+          <p className="aviso pequeno">
+            Las botellas, cervezas y demás productos que se venden tal cual tienen su stock en la Carta y en Inventario.
+            Aquí se agregan solo los insumos de los tragos preparados.
+          </p>
+        )}
+        {sueltos.map((i) =>
           editando === i.id ? (
             <div key={i.id}>{formulario}</div>
           ) : (

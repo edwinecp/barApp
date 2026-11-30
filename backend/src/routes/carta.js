@@ -11,6 +11,31 @@ const COSTO = `,
   (SELECT SUM(r.cantidad * i.costo_unidad) FROM recetas r JOIN insumos i ON i.id = r.insumo_id
    WHERE r.producto_id = p.id) AS costo`;
 
+// Stock propio de un producto directo (su insumo 1 a 1). Solo para el admin.
+const STOCK = `
+  LEFT JOIN LATERAL (
+    SELECT i.id AS insumo_id, i.stock_actual, i.stock_minimo, i.contenido, i.unidad, i.costo_unidad
+    FROM recetas r JOIN insumos i ON i.id = r.insumo_id
+    WHERE r.producto_id = p.id AND p.tipo = 'directo' LIMIT 1
+  ) s ON true`;
+
+// El insumo de un producto directo (o undefined si es preparado)
+async function insumoDirecto(db, productoId) {
+  const { rows } = await db.query(
+    `SELECT i.* FROM productos p JOIN recetas r ON r.producto_id = p.id JOIN insumos i ON i.id = r.insumo_id
+     WHERE p.id = $1 AND p.tipo = 'directo' LIMIT 1`,
+    [productoId],
+  );
+  return rows[0];
+}
+
+const positivo = (v, mensaje) => {
+  if (v === undefined || v === null || v === '') return undefined;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0) throw httpError(400, mensaje);
+  return n;
+};
+
 // GET /api/carta → categorías con sus productos activos
 // GET /api/carta?todos=1 (admin) → incluye los productos desactivados
 router.get('/', auth(), async (req, res) => {
@@ -18,10 +43,10 @@ router.get('/', auth(), async (req, res) => {
   const categorias = (await query('SELECT id, nombre, orden FROM categorias ORDER BY orden, nombre')).rows;
   const productos = (
     await query(
-      `SELECT p.id, p.categoria_id, p.nombre, p.precio, p.activo,
+      `SELECT p.id, p.categoria_id, p.nombre, p.precio, p.activo, p.tipo,
               (extract(epoch FROM p.foto_actualizada) * 1000)::bigint AS foto_v
-              ${todos ? COSTO : ''}
-       FROM productos p ${todos ? '' : 'WHERE p.activo'} ORDER BY p.nombre`,
+              ${todos ? `${COSTO}, s.*` : ''}
+       FROM productos p ${todos ? STOCK : 'WHERE p.activo'} ORDER BY p.nombre`,
     )
   ).rows;
   res.json(
@@ -60,38 +85,106 @@ router.patch('/categorias/:id', soloAdmin, async (req, res) => {
   res.json(rows[0]);
 });
 
-// POST /api/carta/productos  { nombre, categoria_id, precio }
+const insumoRepetido = (e) => {
+  if (e.code === '23505') throw httpError(400, 'Ya existe otro producto o insumo con ese nombre');
+  throw e;
+};
+
+// POST /api/carta/productos  { nombre, categoria_id, precio, tipo: 'directo'|'preparado', contenido? }
+// Un producto directo crea su propio stock: en ml si es botella (contenido = ml), o en unidades.
 router.post('/productos', soloAdmin, async (req, res) => {
   const { categoria_id, precio } = req.body ?? {};
+  const tipo = req.body?.tipo ?? 'directo';
   const nombre = req.body?.nombre?.trim();
   if (!nombre) throw httpError(400, 'Escribe el nombre del producto');
   if (!categoria_id) throw httpError(400, 'Elige la categoría');
   if (precio === undefined || precio === '' || !precioValido(precio)) throw httpError(400, 'El precio no es válido');
-  const { rows } = await query(
-    'INSERT INTO productos (categoria_id, nombre, precio) VALUES ($1, $2, $3) RETURNING *',
-    [categoria_id, nombre, Number(precio)],
-  ).catch((e) => duplicado(e, 'Ya existe ese producto'));
+  if (!['directo', 'preparado'].includes(tipo)) throw httpError(400, 'Tipo de producto inválido');
+  const contenido = positivo(req.body?.contenido, 'Los ml de la botella no son válidos');
+  if (contenido === 0) throw httpError(400, 'Los ml de la botella no son válidos');
+
+  const producto = await tx(async (db) => {
+    const { rows } = await db
+      .query('INSERT INTO productos (categoria_id, nombre, precio, tipo) VALUES ($1, $2, $3, $4) RETURNING *', [
+        categoria_id,
+        nombre,
+        Number(precio),
+        tipo,
+      ])
+      .catch((e) => duplicado(e, 'Ya existe ese producto'));
+    if (tipo === 'directo') {
+      const ins = await db
+        .query(
+          `INSERT INTO insumos (nombre, unidad, contenido, stock_minimo) VALUES ($1, $2, $3, $4) RETURNING id`,
+          [nombre, contenido ? 'ml' : 'unidad', contenido ?? null, contenido ? contenido * 2 : 6],
+        )
+        .catch(insumoRepetido);
+      await db.query('INSERT INTO recetas (producto_id, insumo_id, cantidad) VALUES ($1, $2, $3)', [
+        rows[0].id,
+        ins.rows[0].id,
+        contenido ?? 1,
+      ]);
+    }
+    return rows[0];
+  });
   avisar(req, 'carta:update');
-  res.status(201).json(rows[0]);
+  res.status(201).json(producto);
 });
 
-// PATCH /api/carta/productos/:id  { nombre?, categoria_id?, precio?, activo? }
+// PATCH /api/carta/productos/:id  { nombre?, categoria_id?, precio?, activo?, contenido?, costo?, stock_minimo? }
 // Nunca se borran productos: se desactivan (las ventas pasadas los siguen usando).
+// En productos directos: costo y stock_minimo van por botella/unidad; contenido = ml de la botella.
 router.patch('/productos/:id', soloAdmin, async (req, res) => {
   const { categoria_id, precio, activo } = req.body ?? {};
   if (!precioValido(precio) || precio === '') throw httpError(400, 'El precio no es válido');
-  const { rows } = await query(
-    `UPDATE productos SET
-       nombre = COALESCE($2, nombre),
-       categoria_id = COALESCE($3, categoria_id),
-       precio = COALESCE($4, precio),
-       activo = COALESCE($5, activo)
-     WHERE id = $1 RETURNING *`,
-    [req.params.id, req.body?.nombre?.trim() || null, categoria_id ?? null, precio ?? null, activo ?? null],
-  ).catch((e) => duplicado(e, 'Ya existe ese producto'));
-  if (!rows[0]) throw httpError(404, 'Producto no encontrado');
+  const costo = positivo(req.body?.costo, 'El costo no es válido');
+  const minimo = positivo(req.body?.stock_minimo, 'El stock mínimo no es válido');
+  const contenido = positivo(req.body?.contenido, 'Los ml de la botella no son válidos');
+  if (contenido === 0) throw httpError(400, 'Los ml de la botella no son válidos');
+
+  const producto = await tx(async (db) => {
+    const { rows } = await db
+      .query(
+        `UPDATE productos SET
+           nombre = COALESCE($2, nombre),
+           categoria_id = COALESCE($3, categoria_id),
+           precio = COALESCE($4, precio),
+           activo = COALESCE($5, activo)
+         WHERE id = $1 RETURNING *`,
+        [req.params.id, req.body?.nombre?.trim() || null, categoria_id ?? null, precio ?? null, activo ?? null],
+      )
+      .catch((e) => duplicado(e, 'Ya existe ese producto'));
+    if (!rows[0]) throw httpError(404, 'Producto no encontrado');
+
+    const ins = await insumoDirecto(db, rows[0].id);
+    if (!ins) {
+      if (costo !== undefined || minimo !== undefined || contenido !== undefined) {
+        throw httpError(400, 'Este producto es preparado: su costo sale de la receta');
+      }
+      return rows[0];
+    }
+    // Cambiar los ml de la botella cambiaría cuántas botellas representa el stock ya registrado
+    if (contenido !== undefined && contenido !== ins.contenido) {
+      if (!ins.contenido) throw httpError(400, 'Este producto se cuenta por unidades, no por botellas');
+      const usado = await db.query('SELECT 1 FROM movimientos_inv WHERE insumo_id = $1 LIMIT 1', [ins.id]);
+      if (usado.rowCount) throw httpError(400, 'No se pueden cambiar los ml de la botella: ya tiene movimientos de inventario');
+    }
+    const porUnidad = contenido ?? ins.contenido ?? 1; // ml por botella, o 1 si va por unidades
+    await db
+      .query(
+        `UPDATE insumos SET nombre = $2, contenido = COALESCE($3, contenido),
+           costo_unidad = COALESCE($4, costo_unidad), stock_minimo = COALESCE($5, stock_minimo)
+         WHERE id = $1`,
+        [ins.id, rows[0].nombre, contenido ?? null, costo !== undefined ? costo / porUnidad : null, minimo !== undefined ? minimo * porUnidad : null],
+      )
+      .catch(insumoRepetido);
+    if (contenido !== undefined) {
+      await db.query('UPDATE recetas SET cantidad = $2 WHERE producto_id = $1', [rows[0].id, contenido]);
+    }
+    return rows[0];
+  });
   avisar(req, 'carta:update');
-  res.json(rows[0]);
+  res.json(producto);
 });
 
 // GET /api/carta/productos/:id/receta → [{ insumo_id, nombre, unidad, cantidad, costo_unidad }]
@@ -116,8 +209,9 @@ router.put('/productos/:id/receta', soloAdmin, async (req, res) => {
     throw httpError(400, 'Un insumo está repetido en la receta');
   }
   await tx(async (db) => {
-    const { rowCount } = await db.query('SELECT 1 FROM productos WHERE id = $1', [req.params.id]);
-    if (!rowCount) throw httpError(404, 'Producto no encontrado');
+    const { rows } = await db.query('SELECT tipo FROM productos WHERE id = $1', [req.params.id]);
+    if (!rows[0]) throw httpError(404, 'Producto no encontrado');
+    if (rows[0].tipo === 'directo') throw httpError(400, 'Este producto se vende tal cual: no lleva receta');
     await db.query('DELETE FROM recetas WHERE producto_id = $1', [req.params.id]);
     for (const it of items) {
       await db

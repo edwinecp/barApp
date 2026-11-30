@@ -5,7 +5,7 @@ const PANTALLAS = [
   { ruta: '/admin/salones', nombre: 'Salones y mesas', detalle: 'Crear, ordenar, abrir y cerrar salones; mesas' },
   { ruta: '/admin/carta', nombre: 'Carta', detalle: 'Categorías, productos y precios' },
   { ruta: '/admin/usuarios', nombre: 'Usuarios', detalle: 'Meseros, cajeros, bartenders y sus PIN' },
-  { ruta: '/admin/insumos', nombre: 'Insumos', detalle: 'Licores y demás insumos: costo y stock mínimo' },
+  { ruta: '/admin/insumos', nombre: 'Insumos de preparados', detalle: 'Limón, hielo, jarabe… lo que llevan los tragos' },
   { ruta: '/admin/inventario', nombre: 'Inventario', detalle: 'Stock, compras, mermas, ajustes e historial' },
 ];
 

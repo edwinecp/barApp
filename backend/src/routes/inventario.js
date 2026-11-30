@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { query, tx, ZONA } from '../db.js';
+import { DE_PRODUCTO } from './insumos.js';
 import { auth } from '../auth.js';
 import { httpError } from '../errores.js';
 
@@ -8,10 +9,10 @@ const router = Router();
 // GET /api/inventario → insumos con stock, mínimo y valor (stock positivo × costo)
 router.get('/', auth(['admin', 'cajero']), async (req, res) => {
   const { rows } = await query(
-    `SELECT id, nombre, unidad, stock_actual, stock_minimo, costo_unidad,
+    `SELECT id, nombre, unidad, contenido, stock_actual, stock_minimo, costo_unidad, ${DE_PRODUCTO} AS de_producto,
             GREATEST(stock_actual, 0) * costo_unidad AS valor,
             stock_actual < stock_minimo AS bajo
-     FROM insumos ORDER BY nombre`,
+     FROM insumos i ORDER BY nombre`,
   );
   res.json(rows);
 });

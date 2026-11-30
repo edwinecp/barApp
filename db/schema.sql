@@ -57,7 +57,8 @@ CREATE TABLE productos (
   precio NUMERIC(12,2) NOT NULL CHECK (precio >= 0),
   activo BOOLEAN NOT NULL DEFAULT true,
   foto BYTEA,                           -- miniatura JPEG (migración 001)
-  foto_actualizada TIMESTAMPTZ
+  foto_actualizada TIMESTAMPTZ,
+  tipo TEXT NOT NULL DEFAULT 'preparado' CHECK (tipo IN ('directo', 'preparado'))  -- migración 004
 );
 
 CREATE TABLE insumos (
@@ -66,7 +67,8 @@ CREATE TABLE insumos (
   unidad TEXT NOT NULL CHECK (unidad IN ('ml','unidad','g')),
   stock_actual NUMERIC(12,2) NOT NULL DEFAULT 0,
   stock_minimo NUMERIC(12,2) NOT NULL DEFAULT 0,
-  costo_unidad NUMERIC(12,4) NOT NULL DEFAULT 0
+  costo_unidad NUMERIC(12,4) NOT NULL DEFAULT 0,
+  contenido NUMERIC(12,2) CHECK (contenido > 0)  -- ml por botella (migración 004)
 );
 CREATE UNIQUE INDEX insumos_nombre_unico ON insumos (lower(nombre));  -- migración 002
 

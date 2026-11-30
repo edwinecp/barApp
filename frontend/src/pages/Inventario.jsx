@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { useEvento } from '../tiempoReal.js';
-import { cantidad, costoUnidad, dinero } from '../formato.js';
+import { costoPor, dinero, existencias } from '../formato.js';
 
 const TIPOS = { venta: 'Venta', anulacion: 'Anulación', compra: 'Compra', merma: 'Merma', ajuste: 'Ajuste' };
 
@@ -60,11 +60,11 @@ export default function Inventario() {
               <div className="crece">
                 <div className="negrita">{i.nombre}</div>
                 <div className="tenue pequeno">
-                  mín. {cantidad(i.stock_minimo, i.unidad)} · {costoUnidad(i.costo_unidad, i.unidad)}
+                  mín. {existencias(i.stock_minimo, i.unidad, i.contenido)} · {costoPor(i.costo_unidad, i.unidad, i.contenido)}
                 </div>
               </div>
               <div className="derecha">
-                <div className={i.bajo ? 'negrita rojo' : 'negrita'}>{cantidad(i.stock_actual, i.unidad)}</div>
+                <div className={i.bajo ? 'negrita rojo' : 'negrita'}>{existencias(i.stock_actual, i.unidad, i.contenido)}</div>
                 <div className="tenue pequeno">{dinero(i.valor)}</div>
               </div>
             </button>
@@ -116,7 +116,7 @@ function Detalle({ insumo, onCambio }) {
           </div>
           <span className={m.cantidad < 0 ? 'rojo negrita' : 'verde negrita'}>
             {m.cantidad > 0 ? '+' : ''}
-            {cantidad(m.cantidad, m.unidad)}
+            {existencias(m.cantidad, m.unidad, insumo.contenido)}
           </span>
         </div>
       ))}
@@ -124,34 +124,36 @@ function Detalle({ insumo, onCambio }) {
   );
 }
 
+
+// Si el insumo es una botella (tiene contenido), todo se escribe en botellas + ml sueltos
 function Formulario({ modo, insumo, onListo }) {
-  const enMl = insumo.unidad === 'ml';
+  const c = insumo.contenido; // ml por botella, o null
+  const enStock = Math.max(insumo.stock_actual, 0);
   const [f, setF] = useState({
-    botellas: '',
-    mlBotella: '750',
-    precioBotella: '',
-    cantidad: '',
+    botellas: modo === 'ajuste' && c ? String(Math.trunc(enStock / c)) : '',
+    ml: modo === 'ajuste' && c ? String(Math.round((enStock % c) * 100) / 100) : '',
+    precio: '',
+    cantidad: modo === 'ajuste' && !c ? String(enStock) : '',
     costoTotal: '',
-    stockReal: String(Math.max(insumo.stock_actual, 0)),
     motivo: modo === 'ajuste' ? (insumo.stock_actual === 0 ? 'Inventario inicial' : 'Conteo físico') : '',
   });
   const [error, setError] = useState('');
   const campo = (k) => ({ value: f[k], onChange: (e) => setF({ ...f, [k]: e.target.value }) });
   const u = insumo.unidad === 'unidad' ? 'unidades' : insumo.unidad;
+  const ver = (n) => existencias(n, insumo.unidad, c);
 
-  // En compras de licor se piensa en botellas: 6 botellas de 750 ml a $45.000 → 4.500 ml, $270.000
-  const compra = enMl
-    ? { cantidad: Number(f.botellas) * Number(f.mlBotella), costo_total: Number(f.botellas) * Number(f.precioBotella) }
-    : { cantidad: Number(f.cantidad), costo_total: Number(f.costoTotal) };
+  // Cantidad en la unidad del sistema (ml para botellas)
+  const total = c ? (Number(f.botellas) || 0) * c + (Number(f.ml) || 0) : Number(f.cantidad);
+  const costo = c ? (Number(f.botellas) || 0) * (Number(f.precio) || 0) : Number(f.costoTotal);
 
   async function guardar(e) {
     e.preventDefault();
     const cuerpo =
       modo === 'compra'
-        ? { ...compra, ...(f.motivo && { motivo: f.motivo }) }
+        ? { cantidad: total, costo_total: c ? (f.precio === '' ? '' : costo) : f.costoTotal, ...(f.motivo && { motivo: f.motivo }) }
         : modo === 'merma'
-          ? { cantidad: f.cantidad, motivo: f.motivo }
-          : { stock_real: f.stockReal, motivo: f.motivo };
+          ? { cantidad: total, motivo: f.motivo }
+          : { stock_real: c || f.cantidad !== '' ? total : '', motivo: f.motivo };
     try {
       await api.post('/inventario/movimientos', { tipo: modo, insumo_id: insumo.id, ...cuerpo });
       onListo();
@@ -162,63 +164,59 @@ function Formulario({ modo, insumo, onListo }) {
 
   const num = { type: 'number', min: '0', step: 'any', inputMode: 'decimal', className: 'campo' };
   const id = (k) => `${modo}-${k}-${insumo.id}`;
+  const textos = {
+    compra: c ? ['Botellas compradas', null] : [`Cantidad comprada (${u})`],
+    merma: c ? ['Botellas perdidas', 'ml sueltos perdidos'] : [`Cantidad perdida (${u})`],
+    ajuste: c ? ['Botellas cerradas', 'ml en la botella abierta'] : [`Stock real contado (${u})`],
+  }[modo];
 
   return (
     <form className="formulario" onSubmit={guardar}>
-      {modo === 'compra' && enMl && (
-        <>
-          <div className="fila">
-            <div className="crece">
-              <label className="pequeno tenue" htmlFor={id('b')}>Botellas</label>
-              <input id={id('b')} {...num} {...campo('botellas')} autoFocus />
-            </div>
-            <div className="crece">
-              <label className="pequeno tenue" htmlFor={id('ml')}>ml por botella</label>
-              <input id={id('ml')} {...num} {...campo('mlBotella')} />
-            </div>
+      {c ? (
+        <div className="fila">
+          <div className="crece">
+            <label className="pequeno tenue" htmlFor={id('b')}>{textos[0]}</label>
+            <input id={id('b')} {...num} {...campo('botellas')} autoFocus />
           </div>
-          <label className="pequeno tenue" htmlFor={id('p')}>Precio por botella</label>
-          <input id={id('p')} {...num} {...campo('precioBotella')} />
-          {compra.cantidad > 0 && (
-            <p className="tenue pequeno">
-              = {cantidad(compra.cantidad, 'ml')} por {dinero(compra.costo_total)}
-            </p>
+          {modo === 'compra' ? (
+            <div className="crece">
+              <label className="pequeno tenue" htmlFor={id('p')}>Precio por botella</label>
+              <input id={id('p')} {...num} {...campo('precio')} />
+            </div>
+          ) : (
+            <div className="crece">
+              <label className="pequeno tenue" htmlFor={id('ml')}>{textos[1]}</label>
+              <input id={id('ml')} {...num} max={c} {...campo('ml')} />
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          <label className="pequeno tenue" htmlFor={id('c')}>{textos[0]}</label>
+          <input id={id('c')} {...num} {...campo('cantidad')} autoFocus />
+          {modo === 'compra' && (
+            <>
+              <label className="pequeno tenue" htmlFor={id('t')}>Costo total de la compra</label>
+              <input id={id('t')} {...num} {...campo('costoTotal')} />
+            </>
           )}
         </>
       )}
-      {modo === 'compra' && !enMl && (
-        <>
-          <label className="pequeno tenue" htmlFor={id('c')}>Cantidad ({u})</label>
-          <input id={id('c')} {...num} {...campo('cantidad')} autoFocus />
-          <label className="pequeno tenue" htmlFor={id('t')}>Costo total de la compra</label>
-          <input id={id('t')} {...num} {...campo('costoTotal')} />
-        </>
-      )}
-      {modo === 'merma' && (
-        <>
-          <label className="pequeno tenue" htmlFor={id('c')}>Cantidad perdida ({u})</label>
-          <input id={id('c')} {...num} {...campo('cantidad')} autoFocus />
-        </>
+
+      {modo === 'compra' && c && total > 0 && (
+        <p className="tenue pequeno">
+          = {ver(total)} por {dinero(costo)}
+        </p>
       )}
       {modo === 'ajuste' && (
-        <>
-          <label className="pequeno tenue" htmlFor={id('r')}>
-            Stock real contado ({u}){enMl && ' — una botella de 750 = 750'}
-          </label>
-          <input id={id('r')} {...num} {...campo('stockReal')} autoFocus />
-          <p className="tenue pequeno">
-            Hoy el sistema dice {cantidad(insumo.stock_actual, insumo.unidad)}
-            {f.stockReal !== '' && ` → diferencia ${Number(f.stockReal) - insumo.stock_actual > 0 ? '+' : ''}${cantidad(Number(f.stockReal) - insumo.stock_actual, insumo.unidad)}`}
-          </p>
-        </>
+        <p className="tenue pequeno">
+          Hoy el sistema dice {ver(insumo.stock_actual)}
+          {` → contado ${ver(total)} (diferencia ${total - insumo.stock_actual > 0 ? '+' : ''}${ver(total - insumo.stock_actual)})`}
+        </p>
       )}
+
       <label className="pequeno tenue" htmlFor={id('m')}>Motivo{modo === 'compra' ? ' (opcional: proveedor, factura…)' : ''}</label>
-      <input
-        id={id('m')}
-        className="campo"
-        placeholder={modo === 'merma' ? 'Se rompió una botella, derrame…' : ''}
-        {...campo('motivo')}
-      />
+      <input id={id('m')} className="campo" placeholder={modo === 'merma' ? 'Se rompió una botella, derrame…' : ''} {...campo('motivo')} />
       {error && <p className="error" role="alert">{error}</p>}
       <button className="boton principal chico">{`Guardar ${modo}`}</button>
     </form>
