@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { useEvento } from '../tiempoReal.js';
 import { costoPor, dinero, existencias } from '../formato.js';
+import { puede } from '../sesion.js';
 
 const TIPOS = { venta: 'Venta', anulacion: 'Anulación', compra: 'Compra', merma: 'Merma', ajuste: 'Ajuste' };
 
@@ -10,7 +11,7 @@ export default function Inventario() {
   const [insumos, setInsumos] = useState([]);
   const [error, setError] = useState('');
   const [buscar, setBuscar] = useState('');
-  const [soloBajos, setSoloBajos] = useState(false);
+  const [soloBajos, setSoloBajos] = useState(() => new URLSearchParams(location.search).has('bajos')); // desde el aviso de Mesas
   const [abierto, setAbierto] = useState(null);
 
   const cargar = useCallback(async () => {
@@ -34,7 +35,7 @@ export default function Inventario() {
   return (
     <main className="pantalla">
       <header className="encabezado">
-        <Link to="/admin" className="redondo" aria-label="Volver al menú de admin">‹</Link>
+        <Link to={puede('admin') ? '/admin' : '/mesas'} className="redondo" aria-label="Volver">‹</Link>
         <div className="crece">
           <h1 className="titulo">Inventario</h1>
           <p className="subtitulo">
@@ -90,13 +91,15 @@ function Detalle({ insumo, onCambio }) {
 
   return (
     <section className="tarjeta detalle" aria-label={`Movimientos de ${insumo.nombre}`}>
-      <div className="acciones">
-        {[['compra', 'Registrar compra'], ['merma', 'Merma'], ['ajuste', 'Ajuste / conteo']].map(([m, t]) => (
-          <button key={m} className={modo === m ? 'boton principal chico' : 'boton borde chico'} onClick={() => setModo(modo === m ? null : m)}>
-            {t}
-          </button>
-        ))}
-      </div>
+      {puede('admin') && (
+        <div className="acciones">
+          {[['compra', 'Registrar compra'], ['merma', 'Merma'], ['ajuste', 'Ajuste / conteo']].map(([m, t]) => (
+            <button key={m} className={modo === m ? 'boton principal chico' : 'boton borde chico'} onClick={() => setModo(modo === m ? null : m)}>
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
       {modo && <Formulario key={modo} modo={modo} insumo={insumo} onListo={() => { setModo(null); onCambio(); }} />}
 
       <div className="negrita receta-titulo">Historial</div>

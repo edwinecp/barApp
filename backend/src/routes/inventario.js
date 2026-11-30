@@ -17,6 +17,16 @@ router.get('/', auth(['admin', 'cajero']), async (req, res) => {
   res.json(rows);
 });
 
+// GET /api/inventario/alertas → lo que está bajo el mínimo o en negativo (lo más grave primero)
+router.get('/alertas', auth(['admin', 'cajero']), async (req, res) => {
+  const { rows } = await query(
+    `SELECT id, nombre, unidad, contenido, stock_actual, stock_minimo, stock_actual < 0 AS negativo
+     FROM insumos WHERE stock_actual < stock_minimo
+     ORDER BY stock_actual < 0 DESC, stock_actual / NULLIF(stock_minimo, 0), nombre`,
+  );
+  res.json(rows);
+});
+
 // POST /api/inventario/movimientos
 //   compra: { tipo, insumo_id, cantidad > 0, costo_total >= 0 } → suma stock y recalcula el costo promedio
 //   merma:  { tipo, insumo_id, cantidad > 0, motivo }          → resta stock
@@ -118,7 +128,7 @@ router.post('/conteo', auth(['admin', 'cajero']), async (req, res) => {
 });
 
 // GET /api/inventario/movimientos?insumo_id=&desde=&hasta=  (fechas YYYY-MM-DD, hasta incluido)
-router.get('/movimientos', auth(['admin']), async (req, res) => {
+router.get('/movimientos', auth(['admin', 'cajero']), async (req, res) => {
   const { insumo_id, desde, hasta } = req.query;
   const fecha = (f) => (f && /^\d{4}-\d{2}-\d{2}$/.test(f) ? f : null);
   const { rows } = await query(

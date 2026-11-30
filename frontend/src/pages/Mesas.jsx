@@ -13,14 +13,20 @@ export default function Mesas() {
   const [mostrarNombre, setMostrarNombre] = useState(false);
   const [, setReloj] = useState(0);
   const [turno, setTurno] = useState(undefined); // undefined = cargando, null = caja cerrada
+  const [alertas, setAlertas] = useState([]); // stock bajo el mínimo (solo admin y cajero)
   const navigate = useNavigate();
   const usuario = getUsuario();
 
   const cargar = useCallback(async () => {
     try {
-      const [s, t] = await Promise.all([api.get('/salones'), api.get('/turnos/actual')]);
+      const [s, t, a] = await Promise.all([
+        api.get('/salones'),
+        api.get('/turnos/actual'),
+        puede('admin', 'cajero') ? api.get('/inventario/alertas') : { data: [] },
+      ]);
       setSalones(s.data);
       setTurno(t.data);
+      setAlertas(a.data);
       setError('');
     } catch (e) {
       setError(mensajeError(e));
@@ -142,6 +148,25 @@ export default function Mesas() {
               Abrir caja
             </button>
           )}
+        </div>
+      )}
+
+      {alertas.length > 0 && (
+        <div className="aviso aviso-stock" role="status">
+          <span>
+            <strong>
+              {alertas.length} {alertas.length === 1 ? 'producto' : 'productos'} con stock bajo
+            </strong>
+            {alertas.some((a) => a.negativo) && <span className="rojo"> · {alertas.filter((a) => a.negativo).length} en negativo</span>}
+            <br />
+            <span className="tenue pequeno">
+              {alertas.slice(0, 3).map((a) => a.nombre).join(', ')}
+              {alertas.length > 3 && ` y ${alertas.length - 3} más`}
+            </span>
+          </span>
+          <button className="boton borde chico" onClick={() => navigate('/admin/inventario?bajos')}>
+            Ver
+          </button>
         </div>
       )}
 

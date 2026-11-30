@@ -84,8 +84,8 @@ Objetivo: ver cuánto se vende, qué deja margen y dónde se pierde licor.
 - [x] Mostrar la diferencia en ml/unidades y en pesos (diferencia × costo_unidad), y traducirla a tragos aproximados (ej. 240 ml de ron ≈ 4 tragos de 60 ml).
 
 ### Paso 3.2 — Alertas
-- [ ] `GET /api/inventario/alertas`: insumos con stock < mínimo o negativo.
-- [ ] Aviso en la pantalla de Mesas para admin/cajero cuando haya alertas (número + enlace a inventario).
+- [x] `GET /api/inventario/alertas`: insumos con stock < mínimo o negativo.
+- [x] Aviso en la pantalla de Mesas para admin/cajero cuando haya alertas (número + enlace a inventario).
 
 ### Paso 3.3 — Reportes
 Rutas `GET /api/reportes/...?desde=&hasta=` (admin; el cajero solo ve su turno). Página `/admin/reportes` con filtros de fecha (hoy, ayer, esta semana, este mes, rango).
