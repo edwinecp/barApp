@@ -13,7 +13,9 @@ router.get('/', auth(), async (req, res) => {
   const categorias = (await query('SELECT id, nombre, orden FROM categorias ORDER BY orden, nombre')).rows;
   const productos = (
     await query(
-      `SELECT id, categoria_id, nombre, precio, activo FROM productos ${todos ? '' : 'WHERE activo'} ORDER BY nombre`,
+      `SELECT id, categoria_id, nombre, precio, activo,
+              (extract(epoch FROM foto_actualizada) * 1000)::bigint AS foto_v
+       FROM productos ${todos ? '' : 'WHERE activo'} ORDER BY nombre`,
     )
   ).rows;
   res.json(
@@ -84,6 +86,38 @@ router.patch('/productos/:id', soloAdmin, async (req, res) => {
   if (!rows[0]) throw httpError(404, 'Producto no encontrado');
   avisar(req, 'carta:update');
   res.json(rows[0]);
+});
+
+// PUT /api/carta/productos/:id/foto  { imagen: 'data:image/jpeg;base64,...' }
+// El navegador ya la recorta y comprime; aquí solo se valida tipo y tamaño.
+router.put('/productos/:id/foto', soloAdmin, async (req, res) => {
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(req.body?.imagen ?? '');
+  if (!m) throw httpError(400, 'La foto debe ser una imagen JPEG');
+  const bytes = Buffer.from(m[1], 'base64');
+  if (bytes.length > 60_000) throw httpError(400, 'La foto es muy pesada');
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) throw httpError(400, 'La foto debe ser una imagen JPEG');
+  const { rowCount } = await query('UPDATE productos SET foto = $2, foto_actualizada = now() WHERE id = $1', [
+    req.params.id,
+    bytes,
+  ]);
+  if (!rowCount) throw httpError(404, 'Producto no encontrado');
+  avisar(req, 'carta:update');
+  res.json({ ok: true });
+});
+
+// DELETE /api/carta/productos/:id/foto → quita la foto (el producto sigue igual)
+router.delete('/productos/:id/foto', soloAdmin, async (req, res) => {
+  await query('UPDATE productos SET foto = NULL, foto_actualizada = NULL WHERE id = $1', [req.params.id]);
+  avisar(req, 'carta:update');
+  res.json({ ok: true });
+});
+
+// GET /api/carta/productos/:id/foto?v=… → la imagen. Sin sesión: un <img> no envía el token,
+// y la foto de un producto no es información privada. ?v cambia con cada foto nueva, así se cachea para siempre.
+router.get('/productos/:id/foto', async (req, res) => {
+  const { rows } = await query('SELECT foto FROM productos WHERE id = $1 AND foto IS NOT NULL', [req.params.id]);
+  if (!rows[0]) throw httpError(404, 'Sin foto');
+  res.set('Cache-Control', 'public, max-age=31536000, immutable').type('jpeg').send(rows[0].foto);
 });
 
 export default router;

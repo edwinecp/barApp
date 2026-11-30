@@ -55,7 +55,9 @@ CREATE TABLE productos (
   categoria_id INT NOT NULL REFERENCES categorias(id),
   nombre TEXT NOT NULL,
   precio NUMERIC(12,2) NOT NULL CHECK (precio >= 0),
-  activo BOOLEAN NOT NULL DEFAULT true
+  activo BOOLEAN NOT NULL DEFAULT true,
+  foto BYTEA,                           -- miniatura JPEG (migración 001)
+  foto_actualizada TIMESTAMPTZ
 );
 
 CREATE TABLE insumos (

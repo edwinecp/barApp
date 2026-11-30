@@ -151,6 +151,18 @@ export default function Carta() {
   );
 }
 
+// Recorta la imagen al centro en un cuadrado de 200 px y la devuelve como JPEG en base64
+async function miniatura(archivo) {
+  const img = await createImageBitmap(archivo);
+  const lado = Math.min(img.width, img.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 200;
+  canvas.getContext('2d').drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, 200, 200);
+  return canvas.toDataURL('image/jpeg', 0.8);
+}
+
+const urlFoto = (p) => (p.foto_v ? `/api/carta/productos/${p.id}/foto?v=${p.foto_v}` : null);
+
 function Producto({ producto, carta, hacer }) {
   const [precio, setPrecio] = useState(String(producto.precio));
   const [editando, setEditando] = useState(false);
@@ -164,6 +176,13 @@ function Producto({ producto, carta, hacer }) {
     if (!(await hacer(() => api.patch(`/carta/productos/${producto.id}`, { precio: Number(precio) })))) {
       setPrecio(String(producto.precio));
     }
+  }
+
+  async function subirFoto(e) {
+    const archivo = e.target.files[0];
+    e.target.value = ''; // permite volver a elegir el mismo archivo
+    if (!archivo) return;
+    await hacer(async () => api.put(`/carta/productos/${producto.id}/foto`, { imagen: await miniatura(archivo) }));
   }
 
   async function guardar(e) {
@@ -187,6 +206,15 @@ function Producto({ producto, carta, hacer }) {
         <div className="fila">
           <button className="boton principal chico" disabled={!datos.nombre.trim()}>Guardar</button>
           <button type="button" className="enlace" onClick={() => setEditando(false)}>Cancelar</button>
+          {producto.foto_v && (
+            <button
+              type="button"
+              className="enlace rojo derecha"
+              onClick={() => hacer(() => api.delete(`/carta/productos/${producto.id}/foto`))}
+            >
+              Quitar foto
+            </button>
+          )}
         </div>
       </form>
     );
@@ -194,23 +222,30 @@ function Producto({ producto, carta, hacer }) {
 
   return (
     <div className={producto.activo ? 'producto' : 'producto inactivo'}>
+      <label className="miniatura" title="Cambiar foto">
+        {urlFoto(producto) ? <img src={urlFoto(producto)} alt="" /> : <span aria-hidden="true">📷</span>}
+        <span className="oculto">{urlFoto(producto) ? 'Cambiar' : 'Agregar'} foto de {producto.nombre}</span>
+        <input type="file" accept="image/*" className="oculto" onChange={subirFoto} />
+      </label>
       <div className="crece">
-        <div className="negrita">{producto.nombre}</div>
-        {!producto.activo && <div className="tenue pequeno">desactivado</div>}
+        <div className="negrita">
+          {producto.nombre}
+          {!producto.activo && <span className="tenue pequeno"> · desactivado</span>}
+        </div>
+        <label className="oculto" htmlFor={`precio-${producto.id}`}>Precio de {producto.nombre}</label>
+        <input
+          id={`precio-${producto.id}`}
+          className="campo precio en-fila"
+          type="number"
+          min="0"
+          step="100"
+          inputMode="numeric"
+          value={precio}
+          onChange={(e) => setPrecio(e.target.value)}
+          onBlur={guardarPrecio}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        />
       </div>
-      <label className="oculto" htmlFor={`precio-${producto.id}`}>Precio de {producto.nombre}</label>
-      <input
-        id={`precio-${producto.id}`}
-        className="campo precio"
-        type="number"
-        min="0"
-        step="100"
-        inputMode="numeric"
-        value={precio}
-        onChange={(e) => setPrecio(e.target.value)}
-        onBlur={guardarPrecio}
-        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-      />
       <button
         className="boton borde chico"
         onClick={() => { setDatos({ nombre: producto.nombre, categoria_id: producto.categoria_id }); setEditando(true); }}

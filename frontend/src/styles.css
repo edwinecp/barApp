@@ -147,3 +147,8 @@ a.producto, a.redondo { color: inherit; text-decoration: none; }
 a.redondo { display: grid; place-items: center; }
 .grande-texto { font-size: 17px; }
 .campo.precio { width: 96px; flex: none; text-align: right; }
+.miniatura { width: 44px; height: 44px; flex: none; border-radius: 10px; overflow: hidden; background: var(--superficie-2); display: grid; place-items: center; cursor: pointer; margin-left: -6px; }
+.miniatura img { width: 100%; height: 100%; object-fit: cover; }
+.miniatura:focus-within { outline: 2px solid var(--ambar); }
+.pestanas.desliza { scrollbar-width: thin; scrollbar-color: var(--borde) transparent; }
+.campo.precio.en-fila { height: 36px; margin-top: 4px; text-align: left; width: 110px; }
