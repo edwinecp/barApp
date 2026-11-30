@@ -85,6 +85,11 @@ export default function Mesas() {
             <button className="enlace" onClick={salir}>
               Salir
             </button>
+            {puede('admin') && (
+              <button className="enlace ambar" onClick={() => navigate('/admin')}>
+                Admin
+              </button>
+            )}
           </div>
           <h1 className="titulo">Mesas</h1>
         </div>

@@ -18,11 +18,11 @@ Objetivo: que cada venta descuente el licor por ml según la receta, y que cada 
 
 ### Paso 2.1 — Admin de salones y mesas (pantalla)
 El backend ya existe (`/api/salones`, rol admin). Falta la pantalla.
-- [ ] Página `Salones.jsx` (ruta `/admin/salones`, solo admin), como la pantalla 7 del mockup: lista de salones con estado (abierto / cerrado hoy), número de mesas y capacidad total.
-- [ ] Crear salón, renombrar, cambiar orden (botones subir/bajar), abrir/cerrar salón.
-- [ ] Dentro de cada salón: agregar mesa (nombre y capacidad), editar, desactivar.
-- [ ] Mostrar el error del backend si se intenta cerrar un salón o desactivar una mesa con cuentas abiertas.
-- [ ] Enlace "Admin" en la pantalla de Mesas visible solo para admin, con un menú hacia todas las pantallas de admin.
+- [x] Página `Salones.jsx` (ruta `/admin/salones`, solo admin), como la pantalla 7 del mockup: lista de salones con estado (abierto / cerrado hoy), número de mesas y capacidad total.
+- [x] Crear salón, renombrar, cambiar orden (botones subir/bajar), abrir/cerrar salón.
+- [x] Dentro de cada salón: agregar mesa (nombre y capacidad), editar, desactivar.
+- [x] Mostrar el error del backend si se intenta cerrar un salón o desactivar una mesa con cuentas abiertas.
+- [x] Enlace "Admin" en la pantalla de Mesas visible solo para admin, con un menú hacia todas las pantallas de admin.
 
 ### Paso 2.2 — Admin de carta (categorías y productos)
 - [ ] Rutas `POST/PATCH /api/carta/categorias`, `POST/PATCH /api/carta/productos` (admin). Productos: nombre, categoría, precio, activo. Nunca borrar, solo desactivar.

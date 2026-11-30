@@ -5,6 +5,8 @@ import Mesas from './pages/Mesas.jsx';
 import Pedido from './pages/Pedido.jsx';
 import Cobro from './pages/Cobro.jsx';
 import Barra from './pages/Barra.jsx';
+import Admin from './pages/Admin.jsx';
+import Salones from './pages/Salones.jsx';
 
 function Protegida({ roles, children }) {
   const usuario = getUsuario();
@@ -50,7 +52,23 @@ export default function App() {
           </Protegida>
         }
       />
-      <Route path="*" element={<Navigate to={usuario ? inicioPara(usuario.rol) : '/login'} replace />} />
+      <Route
+        path="/admin"
+        element={
+          <Protegida roles={['admin']}>
+            <Admin />
+          </Protegida>
+        }
+      />
+      <Route
+        path="/admin/salones"
+        element={
+          <Protegida roles={['admin']}>
+            <Salones />
+          </Protegida>
+        }
+      />
+      <Route path="*"element={<Navigate to={usuario ? inicioPara(usuario.rol) : '/login'} replace />} />
     </Routes>
   );
 }
