@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { useEvento } from '../tiempoReal.js';
+import FotoProducto from '../FotoProducto.jsx';
 import { puede } from '../sesion.js';
 import { dinero, minutosDesde, tiempo } from '../formato.js';
 
@@ -136,6 +137,7 @@ export default function Pedido() {
           <section className="lista">
             {categoria?.productos.map((p) => (
               <div key={p.id} className="producto">
+                <FotoProducto producto={p} />
                 <div className="crece">
                   <div className="negrita">{p.nombre}</div>
                   <div className="tenue pequeno">{dinero(p.precio)}</div>

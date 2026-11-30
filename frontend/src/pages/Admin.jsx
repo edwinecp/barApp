@@ -6,6 +6,7 @@ const PANTALLAS = [
   { ruta: '/admin/carta', nombre: 'Carta', detalle: 'Categorías, productos y precios' },
   { ruta: '/admin/usuarios', nombre: 'Usuarios', detalle: 'Meseros, cajeros, bartenders y sus PIN' },
   { ruta: '/admin/insumos', nombre: 'Insumos', detalle: 'Licores y demás insumos: costo y stock mínimo' },
+  { ruta: '/admin/inventario', nombre: 'Inventario', detalle: 'Stock, compras, mermas, ajustes e historial' },
 ];
 
 export default function Admin() {

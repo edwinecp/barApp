@@ -1,0 +1,226 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import api, { mensajeError } from '../api.js';
+import { useEvento } from '../tiempoReal.js';
+import { cantidad, costoUnidad, dinero } from '../formato.js';
+
+const TIPOS = { venta: 'Venta', anulacion: 'Anulación', compra: 'Compra', merma: 'Merma', ajuste: 'Ajuste' };
+
+export default function Inventario() {
+  const [insumos, setInsumos] = useState([]);
+  const [error, setError] = useState('');
+  const [buscar, setBuscar] = useState('');
+  const [soloBajos, setSoloBajos] = useState(false);
+  const [abierto, setAbierto] = useState(null);
+
+  const cargar = useCallback(async () => {
+    try {
+      setInsumos((await api.get('/inventario')).data);
+      setError('');
+    } catch (e) {
+      setError(mensajeError(e));
+    }
+  }, []);
+  useEffect(() => {
+    cargar();
+  }, [cargar]);
+  useEvento('barra:update', cargar); // las ventas y anulaciones mueven el stock
+
+  const texto = buscar.trim().toLowerCase();
+  const visibles = insumos.filter((i) => (!soloBajos || i.bajo) && i.nombre.toLowerCase().includes(texto));
+  const valor = insumos.reduce((s, i) => s + i.valor, 0);
+  const bajos = insumos.filter((i) => i.bajo).length;
+
+  return (
+    <main className="pantalla">
+      <header className="encabezado">
+        <Link to="/admin" className="redondo" aria-label="Volver al menú de admin">‹</Link>
+        <div className="crece">
+          <h1 className="titulo">Inventario</h1>
+          <p className="subtitulo">
+            Valor {dinero(valor)} · <span className={bajos ? 'rojo' : ''}>{bajos} bajo el mínimo</span>
+          </p>
+        </div>
+      </header>
+
+      <div className="fila">
+        <label className="oculto" htmlFor="buscar">Buscar insumo</label>
+        <input id="buscar" className="campo" placeholder="Buscar (ej. Buchanan's)" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
+        <button className={soloBajos ? 'chip activo' : 'chip'} aria-pressed={soloBajos} onClick={() => setSoloBajos(!soloBajos)}>
+          Bajo mínimo
+        </button>
+      </div>
+
+      {error && <p className="error" role="alert">{error}</p>}
+
+      <div className="lista">
+        {visibles.map((i) => (
+          <div key={i.id}>
+            <button className="producto fila-boton" aria-expanded={abierto === i.id} onClick={() => setAbierto(abierto === i.id ? null : i.id)}>
+              <div className="crece">
+                <div className="negrita">{i.nombre}</div>
+                <div className="tenue pequeno">
+                  mín. {cantidad(i.stock_minimo, i.unidad)} · {costoUnidad(i.costo_unidad, i.unidad)}
+                </div>
+              </div>
+              <div className="derecha">
+                <div className={i.bajo ? 'negrita rojo' : 'negrita'}>{cantidad(i.stock_actual, i.unidad)}</div>
+                <div className="tenue pequeno">{dinero(i.valor)}</div>
+              </div>
+            </button>
+            {abierto === i.id && <Detalle insumo={i} onCambio={cargar} />}
+          </div>
+        ))}
+        {!visibles.length && <p className="tenue">No hay insumos que coincidan.</p>}
+      </div>
+    </main>
+  );
+}
+
+function Detalle({ insumo, onCambio }) {
+  const [modo, setModo] = useState(null); // 'compra' | 'merma' | 'ajuste'
+  const [movs, setMovs] = useState([]);
+
+  const cargarMovs = useCallback(async () => {
+    setMovs((await api.get('/inventario/movimientos', { params: { insumo_id: insumo.id } })).data);
+  }, [insumo.id]);
+  useEffect(() => {
+    cargarMovs().catch(() => {});
+  }, [cargarMovs, insumo.stock_actual]);
+
+  return (
+    <section className="tarjeta detalle" aria-label={`Movimientos de ${insumo.nombre}`}>
+      <div className="acciones">
+        {[['compra', 'Registrar compra'], ['merma', 'Merma'], ['ajuste', 'Ajuste / conteo']].map(([m, t]) => (
+          <button key={m} className={modo === m ? 'boton principal chico' : 'boton borde chico'} onClick={() => setModo(modo === m ? null : m)}>
+            {t}
+          </button>
+        ))}
+      </div>
+      {modo && <Formulario key={modo} modo={modo} insumo={insumo} onListo={() => { setModo(null); onCambio(); }} />}
+
+      <div className="negrita receta-titulo">Historial</div>
+      {!movs.length && <p className="tenue pequeno">Sin movimientos.</p>}
+      {movs.map((m) => (
+        <div key={m.id} className="movimiento">
+          <div className="crece">
+            <div>
+              {TIPOS[m.tipo]}
+              {m.motivo && <span className="tenue"> · {m.motivo}</span>}
+            </div>
+            <div className="tenue pequeno">
+              {new Date(m.creado_en).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' })}
+              {m.usuario && ` · ${m.usuario}`}
+              {m.costo_total != null && ` · ${dinero(m.costo_total)}`}
+            </div>
+          </div>
+          <span className={m.cantidad < 0 ? 'rojo negrita' : 'verde negrita'}>
+            {m.cantidad > 0 ? '+' : ''}
+            {cantidad(m.cantidad, m.unidad)}
+          </span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function Formulario({ modo, insumo, onListo }) {
+  const enMl = insumo.unidad === 'ml';
+  const [f, setF] = useState({
+    botellas: '',
+    mlBotella: '750',
+    precioBotella: '',
+    cantidad: '',
+    costoTotal: '',
+    stockReal: String(Math.max(insumo.stock_actual, 0)),
+    motivo: modo === 'ajuste' ? (insumo.stock_actual === 0 ? 'Inventario inicial' : 'Conteo físico') : '',
+  });
+  const [error, setError] = useState('');
+  const campo = (k) => ({ value: f[k], onChange: (e) => setF({ ...f, [k]: e.target.value }) });
+  const u = insumo.unidad === 'unidad' ? 'unidades' : insumo.unidad;
+
+  // En compras de licor se piensa en botellas: 6 botellas de 750 ml a $45.000 → 4.500 ml, $270.000
+  const compra = enMl
+    ? { cantidad: Number(f.botellas) * Number(f.mlBotella), costo_total: Number(f.botellas) * Number(f.precioBotella) }
+    : { cantidad: Number(f.cantidad), costo_total: Number(f.costoTotal) };
+
+  async function guardar(e) {
+    e.preventDefault();
+    const cuerpo =
+      modo === 'compra'
+        ? { ...compra, ...(f.motivo && { motivo: f.motivo }) }
+        : modo === 'merma'
+          ? { cantidad: f.cantidad, motivo: f.motivo }
+          : { stock_real: f.stockReal, motivo: f.motivo };
+    try {
+      await api.post('/inventario/movimientos', { tipo: modo, insumo_id: insumo.id, ...cuerpo });
+      onListo();
+    } catch (err) {
+      setError(mensajeError(err));
+    }
+  }
+
+  const num = { type: 'number', min: '0', step: 'any', inputMode: 'decimal', className: 'campo' };
+  const id = (k) => `${modo}-${k}-${insumo.id}`;
+
+  return (
+    <form className="formulario" onSubmit={guardar}>
+      {modo === 'compra' && enMl && (
+        <>
+          <div className="fila">
+            <div className="crece">
+              <label className="pequeno tenue" htmlFor={id('b')}>Botellas</label>
+              <input id={id('b')} {...num} {...campo('botellas')} autoFocus />
+            </div>
+            <div className="crece">
+              <label className="pequeno tenue" htmlFor={id('ml')}>ml por botella</label>
+              <input id={id('ml')} {...num} {...campo('mlBotella')} />
+            </div>
+          </div>
+          <label className="pequeno tenue" htmlFor={id('p')}>Precio por botella</label>
+          <input id={id('p')} {...num} {...campo('precioBotella')} />
+          {compra.cantidad > 0 && (
+            <p className="tenue pequeno">
+              = {cantidad(compra.cantidad, 'ml')} por {dinero(compra.costo_total)}
+            </p>
+          )}
+        </>
+      )}
+      {modo === 'compra' && !enMl && (
+        <>
+          <label className="pequeno tenue" htmlFor={id('c')}>Cantidad ({u})</label>
+          <input id={id('c')} {...num} {...campo('cantidad')} autoFocus />
+          <label className="pequeno tenue" htmlFor={id('t')}>Costo total de la compra</label>
+          <input id={id('t')} {...num} {...campo('costoTotal')} />
+        </>
+      )}
+      {modo === 'merma' && (
+        <>
+          <label className="pequeno tenue" htmlFor={id('c')}>Cantidad perdida ({u})</label>
+          <input id={id('c')} {...num} {...campo('cantidad')} autoFocus />
+        </>
+      )}
+      {modo === 'ajuste' && (
+        <>
+          <label className="pequeno tenue" htmlFor={id('r')}>
+            Stock real contado ({u}){enMl && ' — una botella de 750 = 750'}
+          </label>
+          <input id={id('r')} {...num} {...campo('stockReal')} autoFocus />
+          <p className="tenue pequeno">
+            Hoy el sistema dice {cantidad(insumo.stock_actual, insumo.unidad)}
+            {f.stockReal !== '' && ` → diferencia ${Number(f.stockReal) - insumo.stock_actual > 0 ? '+' : ''}${cantidad(Number(f.stockReal) - insumo.stock_actual, insumo.unidad)}`}
+          </p>
+        </>
+      )}
+      <label className="pequeno tenue" htmlFor={id('m')}>Motivo{modo === 'compra' ? ' (opcional: proveedor, factura…)' : ''}</label>
+      <input
+        id={id('m')}
+        className="campo"
+        placeholder={modo === 'merma' ? 'Se rompió una botella, derrame…' : ''}
+        {...campo('motivo')}
+      />
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="boton principal chico">{`Guardar ${modo}`}</button>
+    </form>
+  );
+}

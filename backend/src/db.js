@@ -32,3 +32,7 @@ export async function tx(fn) {
     client.release();
   }
 }
+
+// Zona horaria del bar. El pooler de Supabase no deja fijarla en la sesión (queda en UTC),
+// así que las consultas por fecha convierten: (creado_en AT TIME ZONE ZONA)::date
+export const ZONA = 'America/Bogota';

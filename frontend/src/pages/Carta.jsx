@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { useEvento } from '../tiempoReal.js';
 import { dinero } from '../formato.js';
+import FotoProducto, { urlFoto } from '../FotoProducto.jsx';
 
 export default function Carta() {
   const [carta, setCarta] = useState([]);
@@ -178,7 +179,6 @@ function Margen({ precio, costo }) {
   );
 }
 
-const urlFoto = (p) => (p.foto_v ? `/api/carta/productos/${p.id}/foto?v=${p.foto_v}` : null);
 
 function Producto({ producto, carta, hacer }) {
   const [precio, setPrecio] = useState(String(producto.precio));
@@ -309,7 +309,8 @@ function Producto({ producto, carta, hacer }) {
   return (
     <div className={producto.activo ? 'producto' : 'producto inactivo'}>
       <label className="miniatura" title="Cambiar foto">
-        {urlFoto(producto) ? <img src={urlFoto(producto)} alt="" /> : <span aria-hidden="true">📷</span>}
+        <FotoProducto producto={producto} />
+        {!urlFoto(producto) && <span className="camara" aria-hidden="true">📷</span>}
         <span className="oculto">{urlFoto(producto) ? 'Cambiar' : 'Agregar'} foto de {producto.nombre}</span>
         <input type="file" accept="image/*" className="oculto" onChange={subirFoto} />
       </label>

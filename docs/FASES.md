@@ -49,10 +49,10 @@ Las tablas `insumos` y `recetas` ya existen.
 - [x] El stock puede quedar negativo (no bloquear la venta), pero se marca en las alertas de la Fase 3.
 
 ### Paso 2.6 — Compras, mermas y ajustes
-- [ ] Ruta `POST /api/inventario/movimientos` (admin): tipo `compra` | `merma` | `ajuste`, insumo, cantidad, motivo (obligatorio en merma y ajuste), y en compras el costo total → actualizar `costo_unidad` con costo promedio ponderado.
-- [ ] Ruta `GET /api/inventario` (admin, cajero): insumos con stock actual, mínimo y valor.
-- [ ] Ruta `GET /api/inventario/movimientos?insumo_id=&desde=&hasta=` (admin).
-- [ ] Página `/admin/inventario`: tabla de stock con alerta visual si stock < mínimo; botones "Registrar compra" y "Merma / ajuste"; historial de movimientos por insumo.
+- [x] Ruta `POST /api/inventario/movimientos` (admin): tipo `compra` | `merma` | `ajuste`, insumo, cantidad, motivo (obligatorio en merma y ajuste), y en compras el costo total → actualizar `costo_unidad` con costo promedio ponderado.
+- [x] Ruta `GET /api/inventario` (admin, cajero): insumos con stock actual, mínimo y valor.
+- [x] Ruta `GET /api/inventario/movimientos?insumo_id=&desde=&hasta=` (admin).
+- [x] Página `/admin/inventario`: tabla de stock con alerta visual si stock < mínimo; botones "Registrar compra" y "Merma / ajuste"; historial de movimientos por insumo.
 
 ### Paso 2.7 — Turnos y cuadre de caja
 - [ ] Rutas `/api/turnos` (admin, cajero):

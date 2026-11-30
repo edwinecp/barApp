@@ -137,8 +137,10 @@ CREATE TABLE movimientos_inv (
   referencia_id INT,                    -- pedido_item o compra
   usuario_id INT REFERENCES usuarios(id),
   motivo TEXT,
-  creado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+  creado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+  costo_total NUMERIC(12,2)             -- en compras: lo que se pagó (migración 003)
 );
+CREATE INDEX movimientos_inv_insumo ON movimientos_inv (insumo_id, creado_en);
 
 CREATE TABLE conteos (
   id SERIAL PRIMARY KEY,
