@@ -127,7 +127,7 @@ Cada punto es independiente; se pueden hacer en el orden que el bar necesite.
 - [x] Impresión de precuenta y comanda en impresora térmica de 80 mm (vía el navegador con hoja de estilo de impresión, o con un pequeño servicio local ESC/POS).
 
 ### 4.6 — Menú QR
-- [ ] Página pública de solo lectura con la carta (sin login), con un QR por mesa.
+- [x] Página pública de solo lectura con la carta (sin login), con un QR por mesa.
 - [ ] Opcional: que el cliente pida desde el QR y el pedido quede "por confirmar" para el mesero.
 
 ### 4.7 — Reservas

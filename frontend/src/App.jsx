@@ -14,6 +14,8 @@ import Inventario from './pages/Inventario.jsx';
 import Turno from './pages/Turno.jsx';
 import Reportes from './pages/Reportes.jsx';
 import Promociones from './pages/Promociones.jsx';
+import Menu from './pages/Menu.jsx';
+import CodigosQR from './pages/CodigosQR.jsx';
 
 function Protegida({ roles, children }) {
   const usuario = getUsuario();
@@ -27,6 +29,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/menu" element={<Menu />} />
       <Route
         path="/mesas"
         element={
@@ -128,6 +131,14 @@ export default function App() {
         element={
           <Protegida roles={['admin']}>
             <Promociones />
+          </Protegida>
+        }
+      />
+      <Route
+        path="/admin/qr"
+        element={
+          <Protegida roles={['admin']}>
+            <CodigosQR />
           </Protegida>
         }
       />

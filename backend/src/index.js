@@ -15,6 +15,7 @@ import inventarioRoutes from './routes/inventario.js';
 import turnosRoutes from './routes/turnos.js';
 import reportesRoutes from './routes/reportes.js';
 import promocionesRoutes from './routes/promociones.js';
+import publicoRoutes from './routes/publico.js';
 
 if (!process.env.DATABASE_URL || !process.env.JWT_SECRET) {
   console.error('✖ Falta DATABASE_URL o JWT_SECRET. Copia .env.example como .env y complétalo.');
@@ -37,6 +38,7 @@ app.use('/api/inventario', inventarioRoutes);
 app.use('/api/turnos', turnosRoutes);
 app.use('/api/reportes', reportesRoutes);
 app.use('/api/promociones', promocionesRoutes);
+app.use('/api/publico', publicoRoutes);
 
 app.use((req, res) => res.status(404).json({ error: 'Ruta no encontrada' }));
 

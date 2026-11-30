@@ -9,6 +9,7 @@ const PANTALLAS = [
   { ruta: '/admin/inventario', nombre: 'Inventario', detalle: 'Stock, compras, mermas, ajustes e historial' },
   { ruta: '/admin/reportes', nombre: 'Reportes', detalle: 'Ventas, márgenes, meseros, caja, inventario y anulaciones' },
   { ruta: '/admin/promociones', nombre: 'Promociones', detalle: 'Happy hour: precios especiales por día y hora' },
+  { ruta: '/admin/qr', nombre: 'Códigos QR', detalle: 'Menú para los clientes: un QR por mesa para imprimir' },
 ];
 
 export default function Admin() {

@@ -208,3 +208,31 @@ input[type='number']::-webkit-inner-spin-button, input[type='number']::-webkit-o
 .formulario.descuento { padding: 8px 0; border-top: 1px dashed var(--borde); border-bottom: 1px dashed var(--borde); }
 .fila-precio > span:last-child { white-space: nowrap; }
 .dividir { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* Menú público (QR) */
+.menu-publico { gap: 14px; }
+.menu-encabezado { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 8px; }
+.menu-encabezado img { max-width: 70vw; height: auto; }
+.menu-promo { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--ambar-fondo); border: 1px solid #5a4523; }
+.menu-pestanas { position: sticky; top: 0; z-index: 1; background: var(--fondo); padding: 6px 0; }
+.menu-producto { min-height: 72px; }
+.menu-producto .foto-producto { width: 56px; height: 56px; }
+.menu-nombre { margin: 0 0 2px; font-size: 15px; font-weight: 600; }
+.menu-pie { text-align: center; margin-top: auto; padding-top: 16px; }
+.menu-pie p { margin: 2px 0; }
+.centro { text-align: center; }
+
+/* Códigos QR */
+.qr-hoja { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.qr-tarjeta { margin: 0; background: #fff; color: #111; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.qr-tarjeta img, .qr-vacio { width: 100%; max-width: 180px; height: auto; aspect-ratio: 1; }
+.qr-marca { font: 900 16px Arial, sans-serif; letter-spacing: 3px; }
+.qr-tarjeta figcaption { display: flex; flex-direction: column; font-size: 12px; }
+.qr-tarjeta strong { font-size: 18px; }
+@media print {
+  body { background: #fff; }
+  .no-imprimir { display: none !important; }
+  .pantalla.qr-pantalla { max-width: none; padding: 0; }
+  .qr-hoja { grid-template-columns: repeat(3, 1fr); gap: 8mm; }
+  .qr-tarjeta { border: 1px dashed #999; break-inside: avoid; }
+}
