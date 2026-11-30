@@ -1,5 +1,7 @@
 // Foto miniatura del producto; si aún no tiene, sus iniciales en dorado ("Buchanan's Master 750" → "BM")
-export const urlFoto = (p) => (p.foto_v ? `/api/carta/productos/${p.id}/foto?v=${p.foto_v}` : null);
+import { API_URL } from './api.js';
+
+export const urlFoto = (p) => (p.foto_v ? `${API_URL}/api/carta/productos/${p.id}/foto?v=${p.foto_v}` : null);
 
 const iniciales = (nombre) =>
   nombre

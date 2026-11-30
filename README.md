@@ -61,6 +61,19 @@ La IP aparece en la terminal de Vite como "Network".
 
 Cámbialos en **Admin → Usuarios** antes de usar el sistema de verdad.
 
+## Publicar (Vercel + Render + Supabase)
+
+- **Frontend → Vercel**: Add New → Project → este repositorio. *Root Directory*:  (Vercel detecta Vite).
+  Variable de entorno:  = la dirección del backend en Render (sin  al final).
+   ya hace que las rutas como  o  abran al recargar.
+- **Backend → Render**: New → Blueprint → este repositorio (usa ). Pide   (la misma de ) y  (la dirección de Vercel).  se genera solo.
+  El backend no puede ir en Vercel: es un servidor siempre encendido con tiempo real (Socket.io).
+- **Base → Supabase**, esquema . Para probar en tu PC sin tocar los datos reales, en
+   pon  y corre .
+-  se niega a correr si el esquema ya tiene ventas (para no borrarlas por error).
+  Solo con .
+- Al actualizar el código con cambios de base:  (desde tu PC, con el  de producción).
+
 ## Pruebas automáticas
 
 ```bash
@@ -144,4 +157,5 @@ Eventos en tiempo real (Socket.io): `mesas:update`, `barra:update`, `carta:updat
 ## Pendiente
 
 - Pedir desde el menú QR (opcional de 4.6).
-- Factura electrónica DIAN (4.8) y puesta en producción con copias de seguridad (4.9).
+- Factura electrónica DIAN (4.8, aplazada).
+- Copias de seguridad diarias de la base y app instalable en celulares (4.9).

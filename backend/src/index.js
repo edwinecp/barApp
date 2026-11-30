@@ -24,7 +24,9 @@ if (!process.env.DATABASE_URL || !process.env.JWT_SECRET) {
 }
 
 const app = express();
-app.use(cors());
+// En producción solo el frontend publicado (FRONTEND_URL, separadas por coma); en desarrollo, cualquiera
+const origenes = process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',').map((o) => o.trim().replace(/\/+$/, '')) : '*';
+app.use(cors({ origin: origenes }));
 app.use(express.json());
 
 app.get('/api/salud', (req, res) => res.json({ ok: true }));
@@ -52,7 +54,7 @@ app.use((err, req, res, next) => {
 });
 
 const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: '*' } });
+const io = new Server(server, { cors: { origin: origenes } });
 app.set('io', io);
 
 const PORT = process.env.PORT || 4000;

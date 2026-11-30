@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import FotoProducto from '../FotoProducto.jsx';
 import { dinero } from '../formato.js';
+import { API_URL } from '../api.js';
 
 // Menú público (QR en las mesas): sin sesión, solo lectura
 export default function Menu() {
@@ -11,7 +12,7 @@ export default function Menu() {
 
   const cargar = useCallback(async () => {
     try {
-      const r = await fetch(`/api/publico/carta${mesa ? `?mesa=${encodeURIComponent(mesa)}` : ''}`);
+      const r = await fetch(`${API_URL}/api/publico/carta${mesa ? `?mesa=${encodeURIComponent(mesa)}` : ''}`);
       if (!r.ok) throw new Error();
       const d = await r.json();
       setDatos(d);

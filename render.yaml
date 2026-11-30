@@ -1,0 +1,24 @@
+# Backend de BaresApp en Render (servidor siempre encendido, con tiempo real).
+# En Render: New → Blueprint → elegir este repositorio. Pide los valores marcados con sync: false.
+services:
+  - type: web
+    name: urumita-api
+    runtime: node
+    plan: starter # el plan gratis se duerme y tarda ~1 minuto en despertar: no sirve para el bar
+    rootDir: backend
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/salud
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: DATABASE_URL # session pooler de Supabase (puerto 5432), igual que en backend/.env
+        sync: false
+      - key: DB_SSL
+        value: "true"
+      - key: DB_SCHEMA
+        value: bar_app
+      - key: JWT_SECRET
+        generateValue: true
+      - key: FRONTEND_URL # la dirección de Vercel, ej. https://urumita.vercel.app
+        sync: false

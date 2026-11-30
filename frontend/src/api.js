@@ -1,7 +1,10 @@
 import axios from 'axios';
 import { cerrarSesion } from './sesion.js';
 
-const api = axios.create({ baseURL: '/api' });
+// En producción el backend vive en otro dominio (VITE_API_URL); en desarrollo, el proxy de Vite lo atiende en /api
+export const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
+
+const api = axios.create({ baseURL: `${API_URL}/api` });
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');

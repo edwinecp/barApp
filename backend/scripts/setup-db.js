@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
-import { pool } from '../src/db.js';
+import { esquema, pool } from '../src/db.js';
 
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 const carpetaDb = path.resolve(aqui, '../../db');
@@ -19,10 +19,26 @@ const usuarios = [
 ];
 
 const client = await pool.connect();
+// Los .sql traen "SET search_path TO bar_app" para que correrlos a mano nunca toque public;
+// aquí se cambia por el esquema configurado (DB_SCHEMA), así una base de pruebas no pisa la real.
+const leer = async (archivo) =>
+  (await fs.readFile(path.join(carpetaDb, archivo), 'utf8')).replace(/SET search_path TO bar_app;/g, `SET search_path TO "${esquema}";`);
 
 try {
-  await client.query(await fs.readFile(path.join(carpetaDb, 'schema.sql'), 'utf8'));
-  await client.query(await fs.readFile(path.join(carpetaDb, 'seed.sql'), 'utf8'));
+  // Con el bar funcionando esto borraría ventas reales: solo con --borrar-todo
+  const hay = await client.query(`SELECT to_regclass('"${esquema}".cuentas') IS NOT NULL AS existe`);
+  if (hay.rows[0].existe && !process.argv.includes('--borrar-todo')) {
+    const { rows } = await client.query(`SELECT count(*) FROM "${esquema}".cuentas`);
+    if (rows[0].count > 0) {
+      throw new Error(
+        `el esquema "${esquema}" tiene ${rows[0].count} cuentas registradas y esto las BORRARÍA. ` +
+          'Si de verdad quieres empezar de cero: npm run db:setup -- --borrar-todo',
+      );
+    }
+  }
+  await client.query(`CREATE SCHEMA IF NOT EXISTS "${esquema}"`);
+  await client.query(await leer('schema.sql'));
+  await client.query(await leer('seed.sql'));
   for (const [nombre, rol, pin] of usuarios) {
     await client.query('INSERT INTO usuarios (nombre, rol, pin_hash) VALUES ($1, $2, $3)', [
       nombre,
