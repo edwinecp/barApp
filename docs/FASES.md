@@ -133,7 +133,7 @@ Cada punto es independiente; se pueden hacer en el orden que el bar necesite.
 ### 4.7 — Reservas
 - [x] Reservas por fecha, hora, número de personas y salón; la mesa aparece "reservada" en el mapa desde 30 min antes.
 
-### 4.8 — Factura electrónica DIAN
+### 4.8 — Factura electrónica DIAN (aplazada: Edwin la deja para más adelante)
 - [ ] Integrarse con un proveedor autorizado (API de facturación electrónica / documento equivalente POS). No construir la firma electrónica a mano.
 - [ ] Datos del cliente opcionales al cobrar (NIT/cédula, nombre, correo) y envío automático.
 
