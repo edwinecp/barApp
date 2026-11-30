@@ -41,6 +41,8 @@ export default function Pedido() {
   useEffect(() => {
     cargarCuenta();
     cargarCarta();
+    const t = setInterval(cargarCarta, 60000); // las promos empiezan y terminan con la hora
+    return () => clearInterval(t);
   }, [cargarCuenta, cargarCarta]);
   useEvento('carta:update', cargarCarta);
   useEvento('mesas:update', cargarCuenta);
@@ -50,7 +52,9 @@ export default function Pedido() {
     setNuevos((prev) => {
       const i = prev.findIndex((x) => x.producto_id === p.id && !x.nota);
       if (i >= 0) return prev.map((x, j) => (j === i ? { ...x, cantidad: x.cantidad + 1 } : x));
-      return [...prev, { clave: siguienteClave++, producto_id: p.id, nombre: p.nombre, precio: p.precio, cantidad: 1, nota: '' }];
+      // Precio de referencia para el total en pantalla; el servidor decide el precio final al enviar
+      const precio = p.promo?.precio ?? p.precio;
+      return [...prev, { clave: siguienteClave++, producto_id: p.id, nombre: p.nombre, precio, cantidad: 1, nota: '' }];
     });
   }
 
@@ -99,6 +103,7 @@ export default function Pedido() {
 
   const cerrada = !['abierta', 'por_cobrar'].includes(cuenta.estado);
   const categoria = carta.find((c) => c.id === categoriaId);
+  const hayPromo = carta.some((c) => c.productos.some((p) => p.promo));
   const totalNuevos = nuevos.reduce((s, x) => s + x.cantidad * x.precio, 0);
   const destino = cuenta.mesa_nombre ? `Mesa ${cuenta.mesa_nombre}` : cuenta.nombre_cliente;
 
@@ -114,6 +119,7 @@ export default function Pedido() {
             {cuenta.salon_nombre} · abierta hace {tiempo(minutosDesde(cuenta.abierta_en))} · {cuenta.mesero_nombre}
           </div>
         </div>
+        {hayPromo && <span className="etiqueta promo">HAPPY HOUR</span>}
         {cuenta.estado === 'por_cobrar' && <span className="etiqueta roja">CUENTA</span>}
       </header>
 
@@ -140,7 +146,14 @@ export default function Pedido() {
                 <FotoProducto producto={p} />
                 <div className="crece">
                   <div className="negrita">{p.nombre}</div>
-                  <div className="tenue pequeno">{dinero(p.precio)}</div>
+                  {p.promo ? (
+                    <div className="pequeno">
+                      <s className="tenue">{dinero(p.precio)}</s> <span className="ambar negrita">{dinero(p.promo.precio)}</span>
+                      <span className="tenue"> · {p.promo.nombre}</span>
+                    </div>
+                  ) : (
+                    <div className="tenue pequeno">{dinero(p.precio)}</div>
+                  )}
                 </div>
                 <button className="mas" aria-label={`Agregar ${p.nombre}`} onClick={() => agregar(p)}>
                   +

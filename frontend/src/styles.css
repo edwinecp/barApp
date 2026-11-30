@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark; /* controles nativos (hora, fecha, listas) en tema oscuro */
   --fondo: #14110f;
   --superficie: #1c1815;
   --superficie-2: #221d19;
@@ -199,3 +200,7 @@ input[type='number']::-webkit-inner-spin-button, input[type='number']::-webkit-o
   .indicadores { grid-template-columns: repeat(4, 1fr); }
   .dos-columnas { grid-template-columns: 1fr 1fr; align-items: start; }
 }
+.etiqueta.promo { background: var(--ambar); color: var(--fondo); letter-spacing: 0.5px; }
+.dias { display: flex; gap: 6px; }
+.dia { width: 44px; height: 44px; border-radius: 22px; border: 1px solid var(--borde); background: transparent; font-weight: 600; }
+.dia.activo { background: var(--ambar); border-color: var(--ambar); color: var(--fondo); }

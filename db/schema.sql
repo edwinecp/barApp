@@ -127,11 +127,13 @@ CREATE TABLE pedido_items (
   cantidad INT NOT NULL DEFAULT 1 CHECK (cantidad > 0),
   precio_unit NUMERIC(12,2) NOT NULL,   -- precio congelado al vender
   costo_unit NUMERIC(12,2),             -- costo de la receta al vender (migración 007)
+  precio_lista NUMERIC(12,2),           -- precio de carta antes de la promo (migración 008)
   nota TEXT,
   estado TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente','listo','entregado','anulado')),
   motivo_anulacion TEXT,
   anulado_por INT REFERENCES usuarios(id),  -- migración 007
   anulado_en TIMESTAMPTZ,
+  promocion_id INT,                         -- promo aplicada (migración 008; FK al final)
   creado_por INT REFERENCES usuarios(id),
   creado_en TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -176,11 +178,17 @@ CREATE INDEX conteos_turno ON conteos (turno_id);
 
 CREATE TABLE promociones (
   id SERIAL PRIMARY KEY,
-  nombre TEXT,
-  producto_id INT REFERENCES productos(id),
+  nombre TEXT NOT NULL,
+  producto_id INT REFERENCES productos(id),     -- uno de los dos: producto o categoría
   categoria_id INT REFERENCES categorias(id),
-  precio_promo NUMERIC(12,2),
-  dias INT[],                           -- 0=domingo … 6=sábado
-  hora_inicio TIME, hora_fin TIME,
-  activa BOOLEAN NOT NULL DEFAULT true
+  precio_promo NUMERIC(12,2),                   -- uno de los dos: precio fijo o porcentaje
+  porcentaje NUMERIC(5,2) CHECK (porcentaje > 0 AND porcentaje <= 100),  -- migración 008
+  dias INT[] NOT NULL,                          -- 0=domingo … 6=sábado (día en que empieza la noche)
+  hora_inicio TIME NOT NULL, hora_fin TIME NOT NULL,  -- si fin < inicio, cruza la medianoche
+  activa BOOLEAN NOT NULL DEFAULT true,
+  CONSTRAINT promociones_un_objetivo CHECK ((producto_id IS NULL) <> (categoria_id IS NULL)),
+  CONSTRAINT promociones_un_descuento CHECK ((precio_promo IS NULL) <> (porcentaje IS NULL))
 );
+
+-- promociones se crea después de pedido_items (migración 008)
+ALTER TABLE pedido_items ADD CONSTRAINT pedido_items_promocion_fk FOREIGN KEY (promocion_id) REFERENCES promociones(id);

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { query, tx } from '../db.js';
 import { auth } from '../auth.js';
 import { httpError, avisar } from '../errores.js';
+import { precioCon, promosVigentes } from '../promos.js';
 
 const router = Router();
 const soloAdmin = auth(['admin']);
@@ -50,6 +51,12 @@ router.get('/', auth(), async (req, res) => {
        FROM productos p ${todos ? STOCK : 'WHERE p.activo'} ORDER BY p.nombre`,
     )
   ).rows;
+  // Promo vigente: el precio especial y el nombre (la toma de pedido muestra el precio tachado)
+  const promos = await promosVigentes({ query });
+  for (const p of productos) {
+    const { precio, promo } = precioCon(p, promos);
+    if (promo) p.promo = { nombre: promo.nombre, precio };
+  }
   res.json(
     categorias.map((c) => ({ ...c, productos: productos.filter((p) => p.categoria_id === c.id) })),
   );

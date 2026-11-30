@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { query, tx } from '../db.js';
 import { auth } from '../auth.js';
 import { httpError, avisar } from '../errores.js';
+import { precioCon, promosVigentes } from '../promos.js';
 
 const router = Router();
 const ABIERTAS = ['abierta', 'por_cobrar'];
@@ -102,19 +103,23 @@ router.post('/:id/items', atienden, async (req, res) => {
 
   await tx(async (db) => {
     await cuentaAbierta(db, req.params.id);
+    const promos = await promosVigentes(db); // el precio lo decide el servidor, con la hora del bar
     for (const it of items) {
       const cantidad = parseInt(it.cantidad, 10);
       if (!(cantidad > 0)) throw httpError(400, 'Cantidad inválida');
-      const p = await db.query('SELECT precio FROM productos WHERE id = $1 AND activo', [it.producto_id]);
+      const p = await db.query('SELECT id, categoria_id, precio FROM productos WHERE id = $1 AND activo', [it.producto_id]);
       if (!p.rows[0]) throw httpError(400, 'Uno de los productos ya no está disponible');
+      const { precio, promo } = precioCon(p.rows[0], promos);
       const item = await db.query(
         // costo_unit: el costo de la receta queda congelado al vender, igual que el precio
-        `INSERT INTO pedido_items (cuenta_id, producto_id, cantidad, precio_unit, nota, creado_por, costo_unit)
+        `INSERT INTO pedido_items (cuenta_id, producto_id, cantidad, precio_unit, nota, creado_por, costo_unit,
+                                   precio_lista, promocion_id)
          VALUES ($1, $2, $3, $4, $5, $6,
                  (SELECT ROUND(SUM(r.cantidad * i.costo_unidad), 2) FROM recetas r
-                  JOIN insumos i ON i.id = r.insumo_id WHERE r.producto_id = $2))
+                  JOIN insumos i ON i.id = r.insumo_id WHERE r.producto_id = $2),
+                 $7, $8)
          RETURNING id`,
-        [req.params.id, it.producto_id, cantidad, p.rows[0].precio, it.nota?.trim() || null, req.user.id],
+        [req.params.id, it.producto_id, cantidad, precio, it.nota?.trim() || null, req.user.id, p.rows[0].precio, promo?.id ?? null],
       );
       // Descontar inventario según la receta (sin receta no descuenta; el stock puede quedar negativo)
       await db.query(

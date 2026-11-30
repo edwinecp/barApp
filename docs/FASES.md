@@ -108,10 +108,10 @@ Rutas `GET /api/reportes/...?desde=&hasta=` (admin; el cajero solo ve su turno).
 Cada punto es independiente; se pueden hacer en el orden que el bar necesite.
 
 ### 4.1 — Happy hour y promociones
-- [ ] Usar la tabla `promociones`: precio especial por producto o categoría, días de la semana y franja horaria.
-- [ ] Al agregar un ítem, si hay promo vigente (hora del servidor), usar `precio_promo` como `precio_unit`.
-- [ ] Mostrar el precio tachado y el precio promo en la toma de pedido, y la etiqueta "HAPPY HOUR" en el encabezado.
-- [ ] Página `/admin/promociones`.
+- [x] Usar la tabla `promociones`: precio especial por producto o categoría, días de la semana y franja horaria.
+- [x] Al agregar un ítem, si hay promo vigente (hora del servidor), usar `precio_promo` como `precio_unit`.
+- [x] Mostrar el precio tachado y el precio promo en la toma de pedido, y la etiqueta "HAPPY HOUR" en el encabezado.
+- [x] Página `/admin/promociones`.
 
 ### 4.2 — Combos y 2x1
 - [ ] Producto tipo combo con sus componentes (para descontar inventario de cada uno).

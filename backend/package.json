@@ -8,7 +8,8 @@
     "start": "node src/index.js",
     "db:setup": "node scripts/setup-db.js",
     "db:migrate": "node scripts/migrate.js",
-    "db:demo": "node scripts/demo.js"
+    "db:demo": "node scripts/demo.js",
+    "test": "node --test \"src/**/*.test.js\""
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

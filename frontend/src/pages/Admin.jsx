@@ -8,6 +8,7 @@ const PANTALLAS = [
   { ruta: '/admin/insumos', nombre: 'Insumos de preparados', detalle: 'Limón, hielo, jarabe… lo que llevan los tragos' },
   { ruta: '/admin/inventario', nombre: 'Inventario', detalle: 'Stock, compras, mermas, ajustes e historial' },
   { ruta: '/admin/reportes', nombre: 'Reportes', detalle: 'Ventas, márgenes, meseros, caja, inventario y anulaciones' },
+  { ruta: '/admin/promociones', nombre: 'Promociones', detalle: 'Happy hour: precios especiales por día y hora' },
 ];
 
 export default function Admin() {
