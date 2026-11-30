@@ -68,6 +68,7 @@ CREATE TABLE insumos (
   stock_minimo NUMERIC(12,2) NOT NULL DEFAULT 0,
   costo_unidad NUMERIC(12,4) NOT NULL DEFAULT 0
 );
+CREATE UNIQUE INDEX insumos_nombre_unico ON insumos (lower(nombre));  -- migración 002
 
 CREATE TABLE recetas (
   producto_id INT REFERENCES productos(id),

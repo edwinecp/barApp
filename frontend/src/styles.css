@@ -153,3 +153,5 @@ a.redondo { display: grid; place-items: center; }
 .pestanas.desliza { scrollbar-width: thin; scrollbar-color: var(--borde) transparent; }
 .campo.precio.en-fila { height: 36px; margin-top: 4px; text-align: left; width: 110px; }
 .tarjeta > .campo { flex: none; }
+.receta-titulo { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--borde); }
+.unidad { width: 34px; flex: none; }

@@ -36,11 +36,11 @@ El backend ya existe (`/api/salones`, rol admin). Falta la pantalla.
 
 ### Paso 2.4 — Insumos y recetas
 Las tablas `insumos` y `recetas` ya existen.
-- [ ] Rutas `GET/POST/PATCH /api/insumos` (admin): nombre, unidad (`ml`, `unidad`, `g`), stock mínimo, costo por unidad. El stock **no** se edita directo: solo por movimientos.
-- [ ] Rutas `GET/PUT /api/carta/productos/:id/receta` (admin): lista de `{ insumo_id, cantidad }`.
-- [ ] Página `/admin/insumos` y, en la edición de producto, sección "Receta" (ej. Mojito = 60 ml ron blanco + 30 ml zumo de limón + 15 ml jarabe).
-- [ ] Mostrar en cada producto su **costo** (suma de cantidad × costo_unidad de la receta) y su **margen** (precio − costo, y %).
-- [ ] Seed de ejemplo: insumos (ron blanco, tequila, ginebra, aguardiente en ml; cerveza nacional en unidades…) y recetas para los productos de prueba.
+- [x] Rutas `GET/POST/PATCH /api/insumos` (admin): nombre, unidad (`ml`, `unidad`, `g`), stock mínimo, costo por unidad. El stock **no** se edita directo: solo por movimientos.
+- [x] Rutas `GET/PUT /api/carta/productos/:id/receta` (admin): lista de `{ insumo_id, cantidad }`.
+- [x] Página `/admin/insumos` y, en la edición de producto, sección "Receta" (ej. Mojito = 60 ml ron blanco + 30 ml zumo de limón + 15 ml jarabe).
+- [x] Mostrar en cada producto su **costo** (suma de cantidad × costo_unidad de la receta) y su **margen** (precio − costo, y %).
+- [x] Seed de ejemplo: insumos (ron blanco, tequila, ginebra, aguardiente en ml; cerveza nacional en unidades…) y recetas para los productos de prueba.
 
 ### Paso 2.5 — Descuento automático de inventario
 - [ ] Al **enviar** ítems (`POST /api/cuentas/:id/items`), dentro de la misma transacción: por cada ítem y cada insumo de su receta, insertar `movimientos_inv` tipo `venta` con cantidad negativa (receta × cantidad del ítem), `referencia_id` = id del pedido_item, y restar de `insumos.stock_actual`.

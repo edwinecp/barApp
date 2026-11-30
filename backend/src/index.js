@@ -10,6 +10,7 @@ import cartaRoutes from './routes/carta.js';
 import cuentasRoutes from './routes/cuentas.js';
 import barraRoutes from './routes/barra.js';
 import usuariosRoutes from './routes/usuarios.js';
+import insumosRoutes from './routes/insumos.js';
 
 if (!process.env.DATABASE_URL || !process.env.JWT_SECRET) {
   console.error('✖ Falta DATABASE_URL o JWT_SECRET. Copia .env.example como .env y complétalo.');
@@ -27,6 +28,7 @@ app.use('/api/carta', cartaRoutes);
 app.use('/api/cuentas', cuentasRoutes);
 app.use('/api/barra', barraRoutes);
 app.use('/api/usuarios', usuariosRoutes);
+app.use('/api/insumos', insumosRoutes);
 
 app.use((req, res) => res.status(404).json({ error: 'Ruta no encontrada' }));
 

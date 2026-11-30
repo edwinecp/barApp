@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { useEvento } from '../tiempoReal.js';
+import { dinero } from '../formato.js';
 
 export default function Carta() {
   const [carta, setCarta] = useState([]);
@@ -161,12 +162,29 @@ async function miniatura(archivo) {
   return canvas.toDataURL('image/jpeg', 0.8);
 }
 
+// "Costo $5.400 · margen $22.600 (81%)", según la receta
+function Margen({ precio, costo }) {
+  if (costo == null) return <div className="tenue pequeno">Sin receta</div>;
+  const margen = precio - costo;
+  const porcentaje = precio > 0 ? Math.round((margen / precio) * 100) : 0;
+  return (
+    <div className="tenue pequeno">
+      Costo {dinero(costo)} · margen{' '}
+      <span className={margen < 0 ? 'rojo' : 'verde'}>
+        {dinero(margen)} ({porcentaje}%)
+      </span>
+    </div>
+  );
+}
+
 const urlFoto = (p) => (p.foto_v ? `/api/carta/productos/${p.id}/foto?v=${p.foto_v}` : null);
 
 function Producto({ producto, carta, hacer }) {
   const [precio, setPrecio] = useState(String(producto.precio));
   const [editando, setEditando] = useState(false);
   const [datos, setDatos] = useState({ nombre: producto.nombre, categoria_id: producto.categoria_id });
+  const [receta, setReceta] = useState(null); // [{ insumo_id, cantidad }] o null mientras carga
+  const [insumos, setInsumos] = useState([]);
 
   // Si el precio cambia desde otra pantalla, mostrar el nuevo
   useEffect(() => setPrecio(String(producto.precio)), [producto.precio]);
@@ -185,12 +203,32 @@ function Producto({ producto, carta, hacer }) {
     await hacer(async () => api.put(`/carta/productos/${producto.id}/foto`, { imagen: await miniatura(archivo) }));
   }
 
-  async function guardar(e) {
-    e.preventDefault();
-    if (await hacer(() => api.patch(`/carta/productos/${producto.id}`, { ...datos, categoria_id: Number(datos.categoria_id) }))) {
-      setEditando(false);
+  async function editar() {
+    setDatos({ nombre: producto.nombre, categoria_id: producto.categoria_id });
+    setReceta(null);
+    setEditando(true);
+    try {
+      const [r, i] = await Promise.all([api.get(`/carta/productos/${producto.id}/receta`), api.get('/insumos')]);
+      setInsumos(i.data);
+      setReceta(r.data.map(({ insumo_id, cantidad }) => ({ insumo_id, cantidad: String(cantidad) })));
+    } catch (err) {
+      hacer(() => Promise.reject(err));
     }
   }
+
+  async function guardar(e) {
+    e.preventDefault();
+    const items = receta.filter((r) => r.insumo_id);
+    const ok = await hacer(async () => {
+      await api.patch(`/carta/productos/${producto.id}`, { ...datos, categoria_id: Number(datos.categoria_id) });
+      await api.put(`/carta/productos/${producto.id}/receta`, { items });
+    });
+    if (ok) setEditando(false);
+  }
+
+  const cambiarLinea = (i, cambio) => setReceta(receta.map((r, j) => (j === i ? { ...r, ...cambio } : r)));
+  const insumo = (id) => insumos.find((x) => x.id === Number(id));
+  const costoReceta = (receta ?? []).reduce((suma, r) => suma + (Number(r.cantidad) || 0) * (insumo(r.insumo_id)?.costo_unidad ?? 0), 0);
 
   if (editando) {
     return (
@@ -203,8 +241,55 @@ function Producto({ producto, carta, hacer }) {
             <option key={c.id} value={c.id}>{c.nombre}</option>
           ))}
         </select>
+
+        <div className="fila-precio negrita receta-titulo">
+          <span>Receta (por cada unidad vendida)</span>
+          {receta && <span className="tenue pequeno">costo {dinero(costoReceta)}</span>}
+        </div>
+        {!receta ? (
+          <p className="tenue pequeno">Cargando receta…</p>
+        ) : (
+          <>
+            {receta.map((r, i) => (
+              <div className="fila" key={i}>
+                <label className="oculto" htmlFor={`ri-${producto.id}-${i}`}>Insumo</label>
+                <select id={`ri-${producto.id}-${i}`} className="campo" value={r.insumo_id} onChange={(e) => cambiarLinea(i, { insumo_id: Number(e.target.value) })}>
+                  <option value="">Elige un insumo…</option>
+                  {insumos.map((x) => (
+                    <option key={x.id} value={x.id}>{x.nombre}</option>
+                  ))}
+                </select>
+                <label className="oculto" htmlFor={`rc-${producto.id}-${i}`}>Cantidad</label>
+                <input
+                  id={`rc-${producto.id}-${i}`}
+                  className="campo numero"
+                  type="number"
+                  min="0"
+                  step="any"
+                  inputMode="decimal"
+                  value={r.cantidad}
+                  onChange={(e) => cambiarLinea(i, { cantidad: e.target.value })}
+                />
+                <span className="tenue pequeno unidad">{insumo(r.insumo_id)?.unidad === 'unidad' ? 'unid.' : insumo(r.insumo_id)?.unidad}</span>
+                <button type="button" className="enlace" onClick={() => setReceta(receta.filter((_, j) => j !== i))} aria-label="Quitar insumo">
+                  ✕
+                </button>
+              </div>
+            ))}
+            {!receta.length && <p className="tenue pequeno">Sin receta: se vende sin descontar inventario.</p>}
+            <button type="button" className="boton borde chico" onClick={() => setReceta([...receta, { insumo_id: '', cantidad: '' }])}>
+              + Agregar insumo
+            </button>
+          </>
+        )}
+
         <div className="fila">
-          <button className="boton principal chico" disabled={!datos.nombre.trim()}>Guardar</button>
+          <button
+            className="boton principal chico"
+            disabled={!datos.nombre.trim() || !receta || receta.some((r) => r.insumo_id && !(Number(r.cantidad) > 0))}
+          >
+            Guardar
+          </button>
           <button type="button" className="enlace" onClick={() => setEditando(false)}>Cancelar</button>
           {producto.foto_v && (
             <button
@@ -245,12 +330,9 @@ function Producto({ producto, carta, hacer }) {
           onBlur={guardarPrecio}
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
         />
+        <Margen precio={producto.precio} costo={producto.costo} />
       </div>
-      <button
-        className="boton borde chico"
-        onClick={() => { setDatos({ nombre: producto.nombre, categoria_id: producto.categoria_id }); setEditando(true); }}
-        aria-label={`Editar ${producto.nombre}`}
-      >
+      <button className="boton borde chico" onClick={editar} aria-label={`Editar ${producto.nombre}`}>
         ✎
       </button>
       <button

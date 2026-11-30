@@ -1,10 +1,15 @@
 import { Router } from 'express';
-import { query } from '../db.js';
+import { query, tx } from '../db.js';
 import { auth } from '../auth.js';
 import { httpError, avisar } from '../errores.js';
 
 const router = Router();
 const soloAdmin = auth(['admin']);
+
+// Costo de un producto según su receta (solo lo ve el admin). costo = NULL si no tiene receta.
+const COSTO = `,
+  (SELECT SUM(r.cantidad * i.costo_unidad) FROM recetas r JOIN insumos i ON i.id = r.insumo_id
+   WHERE r.producto_id = p.id) AS costo`;
 
 // GET /api/carta → categorías con sus productos activos
 // GET /api/carta?todos=1 (admin) → incluye los productos desactivados
@@ -13,9 +18,10 @@ router.get('/', auth(), async (req, res) => {
   const categorias = (await query('SELECT id, nombre, orden FROM categorias ORDER BY orden, nombre')).rows;
   const productos = (
     await query(
-      `SELECT id, categoria_id, nombre, precio, activo,
-              (extract(epoch FROM foto_actualizada) * 1000)::bigint AS foto_v
-       FROM productos ${todos ? '' : 'WHERE activo'} ORDER BY nombre`,
+      `SELECT p.id, p.categoria_id, p.nombre, p.precio, p.activo,
+              (extract(epoch FROM p.foto_actualizada) * 1000)::bigint AS foto_v
+              ${todos ? COSTO : ''}
+       FROM productos p ${todos ? '' : 'WHERE p.activo'} ORDER BY p.nombre`,
     )
   ).rows;
   res.json(
@@ -88,7 +94,48 @@ router.patch('/productos/:id', soloAdmin, async (req, res) => {
   res.json(rows[0]);
 });
 
-// PUT /api/carta/productos/:id/foto  { imagen: 'data:image/jpeg;base64,...' }
+// GET /api/carta/productos/:id/receta → [{ insumo_id, nombre, unidad, cantidad, costo_unidad }]
+router.get('/productos/:id/receta', soloAdmin, async (req, res) => {
+  const { rows } = await query(
+    `SELECT r.insumo_id, i.nombre, i.unidad, r.cantidad, i.costo_unidad
+     FROM recetas r JOIN insumos i ON i.id = r.insumo_id
+     WHERE r.producto_id = $1 ORDER BY i.nombre`,
+    [req.params.id],
+  );
+  res.json(rows);
+});
+
+// PUT /api/carta/productos/:id/receta  { items: [{ insumo_id, cantidad }] }  → reemplaza la receta completa
+router.put('/productos/:id/receta', soloAdmin, async (req, res) => {
+  const items = Array.isArray(req.body?.items) ? req.body.items : null;
+  if (!items) throw httpError(400, 'Envía la lista de insumos de la receta');
+  if (items.some((it) => !Number.isInteger(Number(it.insumo_id)) || !(Number(it.cantidad) > 0))) {
+    throw httpError(400, 'Cada insumo de la receta necesita una cantidad mayor que 0');
+  }
+  if (new Set(items.map((it) => Number(it.insumo_id))).size !== items.length) {
+    throw httpError(400, 'Un insumo está repetido en la receta');
+  }
+  await tx(async (db) => {
+    const { rowCount } = await db.query('SELECT 1 FROM productos WHERE id = $1', [req.params.id]);
+    if (!rowCount) throw httpError(404, 'Producto no encontrado');
+    await db.query('DELETE FROM recetas WHERE producto_id = $1', [req.params.id]);
+    for (const it of items) {
+      await db
+        .query('INSERT INTO recetas (producto_id, insumo_id, cantidad) VALUES ($1, $2, $3)', [
+          req.params.id,
+          Number(it.insumo_id),
+          Number(it.cantidad),
+        ])
+        .catch((e) => {
+          if (e.code === '23503') throw httpError(400, 'Uno de los insumos no existe');
+          throw e;
+        });
+    }
+  });
+  res.json({ ok: true });
+});
+
+// PUT /api/carta/productos/:id/foto { imagen: 'data:image/jpeg;base64,...' }
 // El navegador ya la recorta y comprime; aquí solo se valida tipo y tamaño.
 router.put('/productos/:id/foto', soloAdmin, async (req, res) => {
   const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(req.body?.imagen ?? '');
