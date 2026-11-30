@@ -102,10 +102,18 @@ router.post('/:id/items', atienden, async (req, res) => {
       if (!(cantidad > 0)) throw httpError(400, 'Cantidad inválida');
       const p = await db.query('SELECT precio FROM productos WHERE id = $1 AND activo', [it.producto_id]);
       if (!p.rows[0]) throw httpError(400, 'Uno de los productos ya no está disponible');
-      await db.query(
+      const item = await db.query(
         `INSERT INTO pedido_items (cuenta_id, producto_id, cantidad, precio_unit, nota, creado_por)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
         [req.params.id, it.producto_id, cantidad, p.rows[0].precio, it.nota?.trim() || null, req.user.id],
+      );
+      // Descontar inventario según la receta (sin receta no descuenta; el stock puede quedar negativo)
+      await db.query(
+        `WITH r AS (SELECT insumo_id, cantidad * $2 AS total FROM recetas WHERE producto_id = $1),
+              m AS (INSERT INTO movimientos_inv (insumo_id, tipo, cantidad, referencia_id, usuario_id)
+                    SELECT insumo_id, 'venta', -total, $3, $4 FROM r)
+         UPDATE insumos i SET stock_actual = i.stock_actual - r.total FROM r WHERE i.id = r.insumo_id`,
+        [it.producto_id, cantidad, item.rows[0].id, req.user.id],
       );
     }
     // Si habían pedido la cuenta y piden otra ronda, vuelve a quedar abierta
@@ -138,6 +146,15 @@ router.post('/:id/items/:itemId/anular', cobran, async (req, res) => {
       [motivo, req.params.itemId, req.params.id],
     );
     if (!rowCount) throw httpError(404, 'Producto no encontrado en la cuenta');
+    // Devolver al stock exactamente lo que descontó la venta (aunque la receta haya cambiado después)
+    await db.query(
+      `WITH v AS (SELECT insumo_id, -SUM(cantidad) AS total FROM movimientos_inv
+                  WHERE tipo = 'venta' AND referencia_id = $1 GROUP BY insumo_id),
+            m AS (INSERT INTO movimientos_inv (insumo_id, tipo, cantidad, referencia_id, usuario_id, motivo)
+                  SELECT insumo_id, 'anulacion', total, $1, $2, $3 FROM v)
+       UPDATE insumos i SET stock_actual = i.stock_actual + v.total FROM v WHERE i.id = v.insumo_id`,
+      [req.params.itemId, req.user.id, motivo],
+    );
   });
   avisar(req, 'mesas:update', 'barra:update');
   res.json(await cargarCuenta(req.params.id));

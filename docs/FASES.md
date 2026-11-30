@@ -43,10 +43,10 @@ Las tablas `insumos` y `recetas` ya existen.
 - [x] Seed de ejemplo: insumos (ron blanco, tequila, ginebra, aguardiente en ml; cerveza nacional en unidades…) y recetas para los productos de prueba.
 
 ### Paso 2.5 — Descuento automático de inventario
-- [ ] Al **enviar** ítems (`POST /api/cuentas/:id/items`), dentro de la misma transacción: por cada ítem y cada insumo de su receta, insertar `movimientos_inv` tipo `venta` con cantidad negativa (receta × cantidad del ítem), `referencia_id` = id del pedido_item, y restar de `insumos.stock_actual`.
-- [ ] Al **anular** un ítem: movimiento tipo `anulacion` con la cantidad positiva y sumar al stock.
-- [ ] Un producto sin receta se vende igual (no descuenta nada).
-- [ ] El stock puede quedar negativo (no bloquear la venta), pero se marca en las alertas de la Fase 3.
+- [x] Al **enviar** ítems (`POST /api/cuentas/:id/items`), dentro de la misma transacción: por cada ítem y cada insumo de su receta, insertar `movimientos_inv` tipo `venta` con cantidad negativa (receta × cantidad del ítem), `referencia_id` = id del pedido_item, y restar de `insumos.stock_actual`.
+- [x] Al **anular** un ítem: movimiento tipo `anulacion` con la cantidad positiva y sumar al stock.
+- [x] Un producto sin receta se vende igual (no descuenta nada).
+- [x] El stock puede quedar negativo (no bloquear la venta), pero se marca en las alertas de la Fase 3.
 
 ### Paso 2.6 — Compras, mermas y ajustes
 - [ ] Ruta `POST /api/inventario/movimientos` (admin): tipo `compra` | `merma` | `ajuste`, insumo, cantidad, motivo (obligatorio en merma y ajuste), y en compras el costo total → actualizar `costo_unidad` con costo promedio ponderado.
