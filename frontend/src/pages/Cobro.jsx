@@ -13,6 +13,7 @@ export default function Cobro() {
   const [recibido, setRecibido] = useState('');
   const [error, setError] = useState('');
   const [cobrando, setCobrando] = useState(false);
+  const [descuento, setDescuento] = useState(null); // formulario abierto: { tipo, valor, motivo }
 
   const cargar = useCallback(async () => {
     try {
@@ -26,7 +27,7 @@ export default function Cobro() {
     cargar();
   }, [cargar]);
 
-  const subtotal = cuenta?.total ?? 0;
+  const subtotal = cuenta?.total ?? 0; // ya con descuentos y cortesías
   const propina = conPropina ? Math.round((subtotal * 0.1) / 100) * 100 : 0; // 10 % redondeado a $100
   const totalPagar = subtotal + propina;
   const suma = pagos.reduce((s, p) => s + (Number(p.monto) || 0), 0);
@@ -57,6 +58,35 @@ export default function Cobro() {
     try {
       const { data } = await api.post(`/cuentas/${id}/items/${item.id}/anular`, { motivo });
       setCuenta(data);
+    } catch (e) {
+      setError(mensajeError(e));
+    }
+  }
+
+  async function cortesia(item) {
+    const motivo = window.prompt(`¿Por qué "${item.nombre}" va de cortesía?`);
+    if (!motivo?.trim()) return;
+    try {
+      setCuenta((await api.post(`/cuentas/${id}/items/${item.id}/cortesia`, { motivo })).data);
+    } catch (e) {
+      setError(mensajeError(e));
+    }
+  }
+
+  async function aplicarDescuento(e) {
+    e.preventDefault();
+    try {
+      setCuenta((await api.put(`/cuentas/${id}/descuento`, descuento)).data);
+      setDescuento(null);
+      setError('');
+    } catch (err) {
+      setError(mensajeError(err));
+    }
+  }
+
+  async function quitarDescuento() {
+    try {
+      setCuenta((await api.delete(`/cuentas/${id}/descuento`)).data);
     } catch (e) {
       setError(mensajeError(e));
     }
@@ -111,11 +141,19 @@ export default function Cobro() {
           <div key={i.id} className="fila-precio">
             <span>
               {i.cantidad} × {i.nombre}
+              {i.cortesia_motivo && <span className="ambar pequeno"> · cortesía: {i.cortesia_motivo}</span>}
+              {!i.cortesia_motivo && i.nota && <span className="tenue pequeno"> · {i.nota}</span>}
             </span>
             <span className="fila">
+              {i.precio_unit === 0 && i.precio_lista > 0 && <s className="tenue pequeno">{dinero(i.cantidad * i.precio_lista)}</s>}
               {dinero(i.cantidad * i.precio_unit)}
+              {!cerrada && i.precio_unit > 0 && (
+                <button className="enlace" aria-label={`Cortesía: ${i.nombre}`} title="Dar de cortesía" onClick={() => cortesia(i)}>
+                  🎁
+                </button>
+              )}
               {!cerrada && (
-                <button className="enlace" aria-label={`Anular ${i.nombre}`} onClick={() => anular(i)}>
+                <button className="enlace" aria-label={`Anular ${i.nombre}`} title="Anular" onClick={() => anular(i)}>
                   ✕
                 </button>
               )}
@@ -123,6 +161,70 @@ export default function Cobro() {
           </div>
         ))}
         <hr />
+        <div className="fila-precio tenue">
+          <span>Consumo</span>
+          <span>{dinero(cuenta.subtotal)}</span>
+        </div>
+        {cuenta.descuento > 0 && (
+          <div className="fila-precio ambar">
+            <span>
+              Descuento {cuenta.descuento_tipo === 'porcentaje' && `${cuenta.descuento_valor}% `}· {cuenta.descuento_motivo}
+              {!cerrada && (
+                <button className="enlace" onClick={quitarDescuento}>
+                  Quitar
+                </button>
+              )}
+            </span>
+            <span>−{dinero(cuenta.descuento)}</span>
+          </div>
+        )}
+        {!cerrada && !cuenta.descuento && !descuento && (
+          <button className="enlace izquierda" onClick={() => setDescuento({ tipo: 'porcentaje', valor: '', motivo: '' })}>
+            + Descuento a la cuenta
+          </button>
+        )}
+        {descuento && (
+          <form className="formulario descuento" onSubmit={aplicarDescuento}>
+            <div className="pestanas">
+              {[['porcentaje', '%'], ['valor', '$ valor']].map(([v, t]) => (
+                <button type="button" key={v} className={descuento.tipo === v ? 'chip activo' : 'chip'} onClick={() => setDescuento({ ...descuento, tipo: v })}>
+                  {t}
+                </button>
+              ))}
+            </div>
+            <div className="fila">
+              <label className="oculto" htmlFor="desc-valor">{descuento.tipo === 'porcentaje' ? 'Porcentaje' : 'Valor'}</label>
+              <input
+                id="desc-valor"
+                className="campo numero"
+                type="number"
+                min="1"
+                max={descuento.tipo === 'porcentaje' ? 100 : undefined}
+                inputMode="numeric"
+                placeholder={descuento.tipo === 'porcentaje' ? '%' : '$'}
+                value={descuento.valor}
+                onChange={(e) => setDescuento({ ...descuento, valor: e.target.value })}
+                autoFocus
+              />
+              <label className="oculto" htmlFor="desc-motivo">Motivo</label>
+              <input
+                id="desc-motivo"
+                className="campo"
+                placeholder="Motivo (cliente frecuente, error…)"
+                value={descuento.motivo}
+                onChange={(e) => setDescuento({ ...descuento, motivo: e.target.value })}
+              />
+            </div>
+            <div className="fila">
+              <button className="boton principal chico" disabled={!(Number(descuento.valor) > 0) || !descuento.motivo.trim()}>
+                Aplicar
+              </button>
+              <button type="button" className="enlace" onClick={() => setDescuento(null)}>
+                Cancelar
+              </button>
+            </div>
+          </form>
+        )}
         <div className="fila-precio tenue">
           <span>Subtotal</span>
           <span>{dinero(subtotal)}</span>
@@ -199,7 +301,7 @@ export default function Cobro() {
           </section>
 
           <div className="pie">
-            <button className="boton principal ancho" onClick={confirmar} disabled={pendiente !== 0 || cobrando || subtotal <= 0}>
+            <button className="boton principal ancho" onClick={confirmar} disabled={pendiente !== 0 || cobrando || !items.length}>
               {cobrando ? 'Cobrando…' : 'Confirmar pago y liberar mesa'}
             </button>
           </div>

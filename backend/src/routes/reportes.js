@@ -24,7 +24,10 @@ const BASE = `
 const CONSULTAS = {
   turnos: `
     SELECT t.id, t.noche, t.abierto_en, t.cerrado_en, u.nombre AS cajero, t.base_inicial,
-      (SELECT COALESCE(SUM(v.cantidad * v.precio_unit), 0) FROM v WHERE v.turno_id = t.id) AS ventas,
+      -- ventas netas: lo consumido menos los descuentos de cuenta (coincide con lo cobrado sin propinas)
+      (SELECT COALESCE(SUM(v.cantidad * v.precio_unit), 0) FROM v WHERE v.turno_id = t.id)
+        - (SELECT COALESCE(SUM(c.descuento_monto), 0) FROM cuentas c WHERE c.turno_id = t.id AND c.estado = 'pagada') AS ventas,
+      (SELECT COALESCE(SUM(c.descuento_monto), 0) FROM cuentas c WHERE c.turno_id = t.id AND c.estado = 'pagada') AS descuentos,
       (SELECT count(*) FROM cuentas c WHERE c.turno_id = t.id AND c.estado = 'pagada') AS cuentas,
       (SELECT COALESCE(SUM(p.propina), 0) FROM pagos p JOIN cuentas c ON c.id = p.cuenta_id WHERE c.turno_id = t.id) AS propinas,
       (SELECT SUM(diferencia) FROM turno_cierres WHERE turno_id = t.id) AS dif_caja,
@@ -72,6 +75,24 @@ const CONSULTAS = {
            ROUND(co.diferencia * co.costo_unidad) AS valor
     FROM conteos co JOIN t ON t.id = co.turno_id JOIN insumos i ON i.id = co.insumo_id
     WHERE co.diferencia <> 0 ORDER BY valor, i.nombre`,
+
+  // Todo lo que se dejó de cobrar a propósito: descuentos de cuenta, cortesías y promos (precio especial o 2x1)
+  descuentos: `
+    SELECT 'descuento' AS tipo, c.turno_id, c.cerrada_en AS fecha, NULL AS producto, NULL::int AS cantidad,
+           c.descuento_monto AS valor,
+           CASE WHEN c.descuento_tipo = 'porcentaje' THEN c.descuento_valor || '% · ' ELSE '' END || c.descuento_motivo AS motivo,
+           u.nombre AS por
+    FROM cuentas c JOIN t ON t.id = c.turno_id LEFT JOIN usuarios u ON u.id = c.descuento_por
+    WHERE c.estado = 'pagada' AND c.descuento_monto > 0
+    UNION ALL
+    SELECT 'cortesia', v.turno_id, v.cortesia_en, p.nombre, v.cantidad, v.cantidad * v.precio_lista, v.cortesia_motivo, u.nombre
+    FROM v JOIN productos p ON p.id = v.producto_id LEFT JOIN usuarios u ON u.id = v.cortesia_por
+    WHERE v.cortesia_motivo IS NOT NULL
+    UNION ALL
+    SELECT 'promo', v.turno_id, v.creado_en, p.nombre, v.cantidad, v.cantidad * (v.precio_lista - v.precio_unit), pr.nombre, NULL
+    FROM v JOIN productos p ON p.id = v.producto_id JOIN promociones pr ON pr.id = v.promocion_id
+    WHERE v.cortesia_motivo IS NULL AND v.precio_lista > v.precio_unit
+    ORDER BY fecha DESC NULLS LAST`,
 
   anulaciones: `
     SELECT pi.id, c.turno_id, pi.anulado_en, p.nombre, pi.cantidad, pi.cantidad * pi.precio_unit AS valor,

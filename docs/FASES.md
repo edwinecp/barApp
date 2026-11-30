@@ -118,7 +118,7 @@ Cada punto es independiente; se pueden hacer en el orden que el bar necesite.
 - [x] Regla 2x1 por producto en una franja horaria.
 
 ### 4.3 — Descuentos y cortesías en el cobro
-- [ ] Descuento por porcentaje o valor, y cortesía de un ítem (precio 0), solo cajero/admin y con motivo obligatorio. Aparecen en el reporte de anulaciones y descuentos.
+- [x] Descuento por porcentaje o valor, y cortesía de un ítem (precio 0), solo cajero/admin y con motivo obligatorio. Aparecen en el reporte de anulaciones y descuentos.
 
 ### 4.4 — Dividir cuenta
 - [ ] Dividir por ítems (crear cuenta hija con los ítems elegidos) o en partes iguales (varios pagos).

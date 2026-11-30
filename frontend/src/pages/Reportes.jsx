@@ -5,6 +5,8 @@ import { puede } from '../sesion.js';
 import { dinero, existencias, nombreMetodo } from '../formato.js';
 
 // La noche de hoy empieza a las 6 p. m. y termina a las 6 a. m.: a la 1 a. m. "hoy" sigue siendo la noche anterior
+const TIPO_DESCUENTO = { descuento: 'Descuentos a cuentas', cortesia: 'Cortesías', promo: 'Promociones y 2x1' };
+
 const nocheDe = (ms) => new Date(ms - 6 * 3600000).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
 const sumarDias = (fecha, d) => new Date(new Date(`${fecha}T12:00:00-05:00`).getTime() + d * 86400000).toISOString().slice(0, 10);
 const fechaCorta = (f) => new Date(`${f}T12:00:00-05:00`).toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -101,7 +103,9 @@ function Contenido({ d, sufijo }) {
   const difInv = d.turnos.reduce((s, t) => s + (t.dif_inventario ?? 0), 0);
   const conCosto = d.productos.filter((p) => p.con_costo);
   const ventasConCosto = conCosto.reduce((s, p) => s + p.valor, 0);
-  const margen = ventasConCosto - conCosto.reduce((s, p) => s + p.costo, 0);
+  // Margen después de los descuentos a cuentas (las cortesías y promos ya vienen a menor precio en cada venta)
+  const descuentosCuenta = d.turnos.reduce((s, t) => s + t.descuentos, 0);
+  const margen = ventasConCosto - conCosto.reduce((s, p) => s + p.costo, 0) - descuentosCuenta;
   const pct = (m, v) => (v ? Math.round((m / v) * 100) : 0);
   const margenes = conCosto.map((p) => ({ ...p, margen: p.valor - p.costo, pct: pct(p.valor - p.costo, p.valor) })).sort((a, b) => b.pct - a.pct);
 
@@ -113,7 +117,7 @@ function Contenido({ d, sufijo }) {
     <>
       <section className="indicadores" aria-label="Resumen">
         <Indicador titulo="Ventas" valor={dinero(ventas)} detalle={`${d.turnos.length} ${d.turnos.length === 1 ? 'noche' : 'noches'} · ${cuentas} cuentas`} />
-        <Indicador titulo="Ticket promedio" valor={dinero(cuentas ? ventas / cuentas : 0)} detalle={`Propinas ${dinero(propinas)}`} />
+        <Indicador titulo="Ticket promedio" valor={dinero(cuentas ? ventas / cuentas : 0)} detalle={`Propinas ${dinero(propinas)}${descuentosCuenta ? ` · descuentos ${dinero(descuentosCuenta)}` : ""}`} />
         <Indicador
           titulo="Margen bruto"
           valor={dinero(margen)}
@@ -260,6 +264,40 @@ function Contenido({ d, sufijo }) {
             <span className={i.valor < 0 ? 'rojo negrita' : 'ambar negrita'}>{dinero(i.valor)}</span>
           </div>
         ))}
+      </Seccion>
+
+      <Seccion
+        titulo="Descuentos y cortesías"
+        csv={() => descargarCSV(`descuentos_${sufijo}`, d.descuentos, [
+          ['Fecha', (x) => (x.fecha ? new Date(x.fecha).toLocaleString('es-CO') : '')], ['Turno', (x) => x.turno_id], ['Tipo', (x) => TIPO_DESCUENTO[x.tipo]],
+          ['Producto', (x) => x.producto ?? ''], ['Cantidad', (x) => x.cantidad ?? ''], ['Valor', (x) => x.valor], ['Motivo / promo', (x) => x.motivo], ['Quién', (x) => x.por ?? ''],
+        ])}
+      >
+        {!d.descuentos.length && <p className="tenue pequeno">No hubo descuentos, cortesías ni promociones.</p>}
+        {d.descuentos.length > 0 && (
+          <div className="grafico">
+            <Barras
+              items={Object.entries(TIPO_DESCUENTO)
+                .map(([tipo, nombre]) => ({ clave: tipo, etiqueta: nombre, valor: d.descuentos.filter((x) => x.tipo === tipo).reduce((s, x) => s + x.valor, 0) }))
+                .filter((b) => b.valor > 0)}
+            />
+          </div>
+        )}
+        {d.descuentos.slice(0, 30).map((x, i) => (
+          <div key={i} className="fila-precio pequeno renglon">
+            <span>
+              {x.producto ? `${x.cantidad} × ${x.producto}` : 'Descuento a la cuenta'} · <span className="tenue">{x.motivo}</span>
+              <br />
+              <span className="tenue">
+                {TIPO_DESCUENTO[x.tipo]}
+                {x.fecha && ` · ${new Date(x.fecha).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' })}`}
+                {x.por && ` · ${x.por}`}
+              </span>
+            </span>
+            <span className="negrita">{dinero(x.valor)}</span>
+          </div>
+        ))}
+        {d.descuentos.length > 30 && <p className="tenue pequeno">… y {d.descuentos.length - 30} más (descarga el CSV para verlos todos).</p>}
       </Seccion>
 
       <Seccion

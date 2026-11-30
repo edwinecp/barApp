@@ -26,7 +26,8 @@ async function cargarCuenta(id, db = { query }) {
 
   cuenta.items = (
     await db.query(
-      `SELECT pi.id, pi.producto_id, p.nombre, pi.cantidad, pi.precio_unit, pi.nota, pi.estado, pi.creado_en
+      `SELECT pi.id, pi.producto_id, p.nombre, pi.cantidad, pi.precio_unit, pi.precio_lista, pi.nota, pi.estado,
+              pi.cortesia_motivo, pi.creado_en
        FROM pedido_items pi JOIN productos p ON p.id = pi.producto_id
        WHERE pi.cuenta_id = $1 ORDER BY pi.creado_en, pi.id`,
       [id],
@@ -35,10 +36,19 @@ async function cargarCuenta(id, db = { query }) {
   cuenta.pagos = (
     await db.query('SELECT metodo, monto, propina, creado_en FROM pagos WHERE cuenta_id = $1 ORDER BY id', [id])
   ).rows;
-  cuenta.total = cuenta.items
+  cuenta.subtotal = cuenta.items
     .filter((i) => i.estado !== 'anulado')
     .reduce((suma, i) => suma + i.cantidad * i.precio_unit, 0);
+  cuenta.descuento = montoDescuento(cuenta, cuenta.subtotal);
+  cuenta.total = cuenta.subtotal - cuenta.descuento;
   return cuenta;
+}
+
+// El % se recalcula con cada ronda nueva; un valor fijo nunca pasa del subtotal
+function montoDescuento(cuenta, subtotal) {
+  if (!cuenta.descuento_tipo) return 0;
+  const monto = cuenta.descuento_tipo === 'porcentaje' ? Math.round((subtotal * cuenta.descuento_valor) / 100) : cuenta.descuento_valor;
+  return Math.min(monto, subtotal);
 }
 
 // Bloquea la cuenta para modificarla y verifica que siga abierta
@@ -186,6 +196,56 @@ router.post('/:id/items/:itemId/anular', cobran, async (req, res) => {
   res.json(await cargarCuenta(req.params.id));
 });
 
+// POST /api/cuentas/:id/items/:itemId/cortesia  { motivo } → el ítem queda a $0 (se consumió: el inventario no vuelve)
+router.post('/:id/items/:itemId/cortesia', cobran, async (req, res) => {
+  const motivo = req.body?.motivo?.trim();
+  if (!motivo) throw httpError(400, 'Escribe el motivo de la cortesía');
+  await tx(async (db) => {
+    await cuentaAbierta(db, req.params.id);
+    const { rowCount } = await db.query(
+      `UPDATE pedido_items SET precio_lista = COALESCE(precio_lista, precio_unit), precio_unit = 0,
+              cortesia_motivo = $1, cortesia_por = $4, cortesia_en = now()
+       WHERE id = $2 AND cuenta_id = $3 AND estado <> 'anulado' AND cortesia_motivo IS NULL AND precio_unit > 0`,
+      [motivo, req.params.itemId, req.params.id, req.user.id],
+    );
+    if (!rowCount) throw httpError(400, 'Ese producto no se puede dar de cortesía (ya está a $0 o anulado)');
+  });
+  avisar(req, 'mesas:update');
+  res.json(await cargarCuenta(req.params.id));
+});
+
+// PUT /api/cuentas/:id/descuento  { tipo: 'porcentaje'|'valor', valor, motivo }
+router.put('/:id/descuento', cobran, async (req, res) => {
+  const { tipo } = req.body ?? {};
+  const valor = Number(req.body?.valor);
+  const motivo = req.body?.motivo?.trim();
+  if (!['porcentaje', 'valor'].includes(tipo)) throw httpError(400, 'Elige descuento por % o por valor');
+  if (!(valor > 0) || (tipo === 'porcentaje' && valor > 100)) throw httpError(400, 'El descuento no es válido');
+  if (!motivo) throw httpError(400, 'Escribe el motivo del descuento');
+  await tx(async (db) => {
+    await cuentaAbierta(db, req.params.id);
+    await db.query(
+      `UPDATE cuentas SET descuento_tipo = $2, descuento_valor = $3, descuento_motivo = $4, descuento_por = $5 WHERE id = $1`,
+      [req.params.id, tipo, valor, motivo, req.user.id],
+    );
+  });
+  avisar(req, 'mesas:update');
+  res.json(await cargarCuenta(req.params.id));
+});
+
+// DELETE /api/cuentas/:id/descuento
+router.delete('/:id/descuento', cobran, async (req, res) => {
+  await tx(async (db) => {
+    await cuentaAbierta(db, req.params.id);
+    await db.query(
+      'UPDATE cuentas SET descuento_tipo = NULL, descuento_valor = NULL, descuento_motivo = NULL, descuento_por = NULL WHERE id = $1',
+      [req.params.id],
+    );
+  });
+  avisar(req, 'mesas:update');
+  res.json(await cargarCuenta(req.params.id));
+});
+
 // POST /api/cuentas/:id/trasladar  { mesa_id }
 router.post('/:id/trasladar', atienden, async (req, res) => {
   const mesaId = req.body?.mesa_id;
@@ -217,19 +277,17 @@ router.post('/:id/trasladar', atienden, async (req, res) => {
 router.post('/:id/pagar', cobran, async (req, res) => {
   const pagos = Array.isArray(req.body?.pagos) ? req.body.pagos : [];
   const propina = Math.max(0, Math.round(Number(req.body?.propina) || 0));
-  if (!pagos.length) throw httpError(400, 'Agrega al menos un medio de pago');
   if (pagos.some((p) => !METODOS.includes(p.metodo) || !(Number(p.monto) > 0))) {
     throw httpError(400, 'Revisa los medios de pago y los valores');
   }
 
   await tx(async (db) => {
     await cuentaAbierta(db, req.params.id);
-    const { rows } = await db.query(
-      "SELECT COALESCE(SUM(cantidad * precio_unit), 0) AS total FROM pedido_items WHERE cuenta_id = $1 AND estado <> 'anulado'",
-      [req.params.id],
-    );
-    const total = rows[0].total;
-    if (total <= 0) throw httpError(400, 'La cuenta no tiene consumos');
+    const cuenta = await cargarCuenta(req.params.id, db); // mismo cálculo de total y descuento que ve la cajera
+    if (!cuenta.items.some((i) => i.estado !== 'anulado')) throw httpError(400, 'La cuenta no tiene consumos');
+    const total = cuenta.total;
+    // Si todo fue cortesía o descuento, se cierra en $0 sin medio de pago
+    if (!pagos.length && total + propina > 0) throw httpError(400, 'Agrega al menos un medio de pago');
 
     const suma = pagos.reduce((s, p) => s + Number(p.monto), 0);
     if (Math.round(suma) !== Math.round(total + propina)) {
@@ -242,7 +300,11 @@ router.post('/:id/pagar', cobran, async (req, res) => {
         [req.params.id, p.metodo, Number(p.monto), i === 0 ? propina : 0, req.user.id],
       );
     }
-    await db.query("UPDATE cuentas SET estado = 'pagada', cerrada_en = now() WHERE id = $1", [req.params.id]);
+    // El descuento queda congelado en pesos (los reportes no lo recalculan)
+    await db.query("UPDATE cuentas SET estado = 'pagada', cerrada_en = now(), descuento_monto = $2 WHERE id = $1", [
+      req.params.id,
+      cuenta.descuento || null,
+    ]);
   });
 
   avisar(req, 'mesas:update', 'barra:update');

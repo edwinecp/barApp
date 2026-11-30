@@ -111,7 +111,13 @@ CREATE TABLE cuentas (
   turno_id INT REFERENCES turnos(id),
   estado TEXT NOT NULL DEFAULT 'abierta' CHECK (estado IN ('abierta','por_cobrar','pagada','anulada')),
   abierta_en TIMESTAMPTZ NOT NULL DEFAULT now(),
-  cerrada_en TIMESTAMPTZ
+  cerrada_en TIMESTAMPTZ,
+  -- descuento a la cuenta (migración 010): % o valor, con motivo; el monto se congela al cobrar
+  descuento_tipo TEXT CHECK (descuento_tipo IN ('porcentaje', 'valor')),
+  descuento_valor NUMERIC(12,2) CHECK (descuento_valor > 0),
+  descuento_motivo TEXT,
+  descuento_por INT REFERENCES usuarios(id),
+  descuento_monto NUMERIC(12,2)
 );
 
 -- Una mesa solo puede tener una cuenta abierta a la vez
@@ -134,6 +140,9 @@ CREATE TABLE pedido_items (
   anulado_por INT REFERENCES usuarios(id),  -- migración 007
   anulado_en TIMESTAMPTZ,
   promocion_id INT,                         -- promo aplicada (migración 008; FK al final)
+  cortesia_motivo TEXT,                     -- cortesía: queda a $0 (migración 010)
+  cortesia_por INT REFERENCES usuarios(id),
+  cortesia_en TIMESTAMPTZ,
   creado_por INT REFERENCES usuarios(id),
   creado_en TIMESTAMPTZ NOT NULL DEFAULT now()
 );
