@@ -78,10 +78,10 @@ Las tablas `insumos` y `recetas` ya existen.
 Objetivo: ver cuánto se vende, qué deja margen y dónde se pierde licor.
 
 ### Paso 3.1 — Conteo físico al cierre
-- [ ] Al cerrar turno, paso extra opcional "Conteo de botellas": lista de insumos (en ml o unidades) para ingresar lo que hay físicamente. Para botellas abiertas, permitir ingresar "botellas cerradas + ml estimados de la abierta".
-- [ ] Guardar en `conteos` (teórico = stock del sistema en ese momento, físico = lo contado).
-- [ ] Generar automáticamente un movimiento `ajuste` por la diferencia para que el stock del sistema quede igual al físico.
-- [ ] Mostrar la diferencia en ml/unidades y en pesos (diferencia × costo_unidad), y traducirla a tragos aproximados (ej. 240 ml de ron ≈ 4 tragos de 60 ml).
+- [x] Al cerrar turno, paso extra opcional "Conteo de botellas": lista de insumos (en ml o unidades) para ingresar lo que hay físicamente. Para botellas abiertas, permitir ingresar "botellas cerradas + ml estimados de la abierta".
+- [x] Guardar en `conteos` (teórico = stock del sistema en ese momento, físico = lo contado).
+- [x] Generar automáticamente un movimiento `ajuste` por la diferencia para que el stock del sistema quede igual al físico.
+- [x] Mostrar la diferencia en ml/unidades y en pesos (diferencia × costo_unidad), y traducirla a tragos aproximados (ej. 240 ml de ron ≈ 4 tragos de 60 ml).
 
 ### Paso 3.2 — Alertas
 - [ ] `GET /api/inventario/alertas`: insumos con stock < mínimo o negativo.

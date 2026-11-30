@@ -3,12 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { useEvento } from '../tiempoReal.js';
 import { dinero, nombreMetodo } from '../formato.js';
+import Conteo from './Conteo.jsx';
 
 const hora = (f) => new Date(f).toLocaleString('es-CO', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 
 export default function Turno() {
   const [resumen, setResumen] = useState(undefined); // undefined = cargando, null = caja cerrada
   const [cierre, setCierre] = useState(null); // resultado del último cierre
+  const [contando, setContando] = useState(false); // conteo de botellas después de cerrar
   const [error, setError] = useState('');
   const navigate = useNavigate();
 
@@ -40,7 +42,10 @@ export default function Turno() {
       </header>
 
       {error && <p className="error" role="alert">{error}</p>}
-      {cierre && <ResultadoCierre cierre={cierre} onListo={() => setCierre(null)} />}
+      {cierre && !contando && (
+        <ResultadoCierre cierre={cierre} onListo={() => setCierre(null)} onContar={() => setContando(true)} />
+      )}
+      {cierre && contando && <Conteo turnoId={cierre.id} onListo={() => { setContando(false); setCierre(null); }} />}
       {!cierre && resumen === null && <Abrir onAbierto={cargar} />}
       {!cierre && resumen && <Abierto resumen={resumen} onCerrado={(c) => { setCierre(c); cargar(); }} />}
     </main>
@@ -169,7 +174,7 @@ function Abierto({ resumen, onCerrado }) {
   );
 }
 
-function ResultadoCierre({ cierre, onListo }) {
+function ResultadoCierre({ cierre, onListo, onContar }) {
   const usados = cierre.metodos.filter((m) => m.metodo === 'efectivo' || m.esperado > 0 || m.contado > 0);
   return (
     <section className="tarjeta">
@@ -192,7 +197,8 @@ function ResultadoCierre({ cierre, onListo }) {
         <span>{cierre.diferencia < 0 ? 'Faltante' : cierre.diferencia > 0 ? 'Sobrante' : 'Cuadre'}</span>
         <span className={cierre.diferencia < 0 ? 'rojo' : ''}>{cierre.diferencia === 0 ? 'Perfecto' : dinero(Math.abs(cierre.diferencia))}</span>
       </div>
-      <button className="boton borde ancho" onClick={onListo}>Listo</button>
+      <button className="boton principal ancho" onClick={onContar}>Contar botellas</button>
+      <button className="boton borde ancho" onClick={onListo}>Terminar sin contar</button>
     </section>
   );
 }

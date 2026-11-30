@@ -164,8 +164,12 @@ CREATE TABLE conteos (
   insumo_id INT REFERENCES insumos(id),
   teorico NUMERIC(12,2),
   fisico NUMERIC(12,2),
-  diferencia NUMERIC(12,2) GENERATED ALWAYS AS (fisico - teorico) STORED
+  diferencia NUMERIC(12,2) GENERATED ALWAYS AS (fisico - teorico) STORED,
+  costo_unidad NUMERIC(12,4) NOT NULL DEFAULT 0,   -- costo del momento (migración 006)
+  usuario_id INT REFERENCES usuarios(id),
+  creado_en TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE INDEX conteos_turno ON conteos (turno_id);
 
 CREATE TABLE promociones (
   id SERIAL PRIMARY KEY,

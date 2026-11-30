@@ -65,6 +65,58 @@ router.post('/movimientos', auth(['admin']), async (req, res) => {
   res.status(201).json(movimiento);
 });
 
+// POST /api/inventario/conteo  { turno_id, items: [{ insumo_id, fisico }] }
+// Conteo físico (al cierre): guarda teórico vs físico y ajusta el stock a lo contado.
+// Si hay faltante, eso es licor que salió sin venderse: queda en pesos para los reportes.
+router.post('/conteo', auth(['admin', 'cajero']), async (req, res) => {
+  const items = Array.isArray(req.body?.items) ? req.body.items : [];
+  if (!items.length) throw httpError(400, 'Cuenta al menos un producto');
+  if (items.some((it) => !(Number(it.fisico) >= 0) || it.fisico === '' || it.fisico === null)) {
+    throw httpError(400, 'Las cantidades contadas no pueden ser negativas');
+  }
+  if (new Set(items.map((it) => Number(it.insumo_id))).size !== items.length) {
+    throw httpError(400, 'Un producto está repetido en el conteo');
+  }
+
+  const resultado = await tx(async (db) => {
+    const turno = (await db.query('SELECT id FROM turnos WHERE id = $1', [req.body?.turno_id])).rows[0];
+    if (!turno) throw httpError(400, 'Turno no encontrado');
+    const filas = [];
+    for (const it of items) {
+      const ins = (await db.query('SELECT * FROM insumos WHERE id = $1 FOR UPDATE', [it.insumo_id])).rows[0];
+      if (!ins) throw httpError(400, 'Uno de los productos no existe');
+      const fisico = Number(it.fisico);
+      const conteo = (
+        await db.query(
+          `INSERT INTO conteos (turno_id, insumo_id, teorico, fisico, costo_unidad, usuario_id)
+           VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, diferencia`,
+          [turno.id, ins.id, ins.stock_actual, fisico, ins.costo_unidad, req.user.id],
+        )
+      ).rows[0];
+      if (conteo.diferencia !== 0) {
+        await db.query('UPDATE insumos SET stock_actual = $2 WHERE id = $1', [ins.id, fisico]);
+        await db.query(
+          `INSERT INTO movimientos_inv (insumo_id, tipo, cantidad, referencia_id, usuario_id, motivo)
+           VALUES ($1, 'ajuste', $2, $3, $4, $5)`,
+          [ins.id, conteo.diferencia, conteo.id, req.user.id, `Conteo físico (turno ${turno.id})`],
+        );
+      }
+      filas.push({
+        insumo_id: ins.id,
+        nombre: ins.nombre,
+        unidad: ins.unidad,
+        contenido: ins.contenido,
+        teorico: ins.stock_actual,
+        fisico,
+        diferencia: conteo.diferencia,
+        valor: Math.round(conteo.diferencia * ins.costo_unidad),
+      });
+    }
+    return filas;
+  });
+  res.status(201).json({ items: resultado, valor: resultado.reduce((s, f) => s + f.valor, 0) });
+});
+
 // GET /api/inventario/movimientos?insumo_id=&desde=&hasta=  (fechas YYYY-MM-DD, hasta incluido)
 router.get('/movimientos', auth(['admin']), async (req, res) => {
   const { insumo_id, desde, hasta } = req.query;

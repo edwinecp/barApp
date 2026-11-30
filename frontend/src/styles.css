@@ -178,3 +178,5 @@ input[type='number']::-webkit-inner-spin-button, input[type='number']::-webkit-o
 .cuadre.cabecera { margin-top: 4px; }
 .fila-precio.total span.rojo { color: var(--rojo); }
 .aviso.alerta { border: 1px solid var(--rojo); color: var(--rojo); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.conteo { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--superficie-2); }
+.conteo .campo.numero { width: 64px; height: 40px; padding: 0 6px; }
