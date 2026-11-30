@@ -165,6 +165,7 @@ async function miniatura(archivo) {
 // "Costo $5.400 · margen $22.600 (81%)", según la receta
 function Margen({ precio, costo }) {
   if (costo == null) return <div className="tenue pequeno">Sin receta</div>;
+  if (!costo) return <div className="tenue pequeno">Falta el costo en Insumos</div>;
   const margen = precio - costo;
   const porcentaje = precio > 0 ? Math.round((margen / precio) * 100) : 0;
   return (

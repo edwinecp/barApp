@@ -36,13 +36,9 @@ export default function Login() {
 
   return (
     <main className="pantalla login">
-      <div className="logo" aria-hidden="true">
-        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M5 4h14l-7 8z" />
-          <path d="M12 12v7M8 20h8" />
-        </svg>
-      </div>
-      <h1 className="titulo">BaresApp</h1>
+      <h1 className="marca">
+        <img src="/logo-urumita.png" alt="Urumita, boutique de licores" width="280" />
+      </h1>
       <p className="tenue">Ingresa tu PIN para empezar</p>
 
       <div className="puntos" aria-label={`${pin.length} de 4 dígitos`}>
