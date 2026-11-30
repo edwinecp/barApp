@@ -1,0 +1,94 @@
+// Tickets para impresora térmica de 80 mm, impresos desde el navegador.
+// Se arman como HTML aparte (iframe oculto) para que no hereden el tema oscuro de la app.
+
+const pesos = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 });
+const valor = (n) => `$${pesos.format(Number(n) || 0)}`;
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const fecha = (d = new Date()) => d.toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Bogota' });
+
+const ENCABEZADO = `
+  <div class="centro">
+    <div class="marca">URUMITA</div>
+    <div>BOUTIQUE DE LICORES</div>
+    <div class="peq">CLL 39 N 20-204 · @urumitabq</div>
+  </div>`;
+
+const fila = (izq, der, clase = '') => `<div class="fila ${clase}"><span>${izq}</span><span>${der}</span></div>`;
+
+// Precuenta para el cliente (no es factura). propina: la sugerida que se muestra (10 % si no se indica)
+export function precuenta(cuenta, propina = Math.round((cuenta.total * 0.1) / 100) * 100) {
+  const destino = cuenta.mesa_nombre ? `Mesa ${cuenta.mesa_nombre}` : cuenta.nombre_cliente;
+  const items = cuenta.items.filter((i) => i.estado !== 'anulado');
+  const lineas = items
+    .map((i) => {
+      const extra = i.cortesia_motivo ? ' (cortesía)' : i.nota === '2x1' || i.nota?.endsWith('· 2x1') ? ' (2x1)' : '';
+      return fila(`${i.cantidad} ${esc(i.nombre)}${extra}`, valor(i.cantidad * i.precio_unit));
+    })
+    .join('');
+  return `
+    ${ENCABEZADO}
+    <div class="centro titulo">PRECUENTA</div>
+    <div>${esc(destino)} · ${esc(cuenta.salon_nombre)}</div>
+    <div>Atendió: ${esc(cuenta.mesero_nombre ?? '')}</div>
+    <div>${fecha()}</div>
+    <hr>
+    ${lineas}
+    <hr>
+    ${cuenta.descuento ? fila('Consumo', valor(cuenta.subtotal)) + fila(`Descuento${cuenta.descuento_tipo === 'porcentaje' ? ` ${cuenta.descuento_valor}%` : ''}`, `-${valor(cuenta.descuento)}`) : ''}
+    ${fila('Subtotal', valor(cuenta.total))}
+    ${fila('Propina sugerida 10%', valor(propina))}
+    ${fila('TOTAL', valor(cuenta.total + propina), 'total')}
+    <p class="centro peq">La propina es voluntaria.<br>Este documento no es una factura.<br>¡Gracias por tu visita!</p>`;
+}
+
+// Comanda para la barra: grande y sin precios
+export function comanda(grupo) {
+  const lineas = grupo.items
+    .map((i) => `<div class="item"><b>${i.cantidad} ×</b> ${esc(i.producto)}${i.nota ? `<div class="nota">» ${esc(i.nota)}</div>` : ''}</div>`)
+    .join('');
+  return `
+    <div class="centro titulo">COMANDA</div>
+    <div class="grande">${esc(grupo.destino)}</div>
+    <div>${esc(grupo.salon)} · ${esc(grupo.mesero ?? '')}</div>
+    <div>${fecha(new Date(grupo.desde))}</div>
+    <hr>
+    ${lineas}
+    <hr>`;
+}
+
+const ESTILO = `
+  @page { size: 80mm auto; margin: 0; }
+  * { box-sizing: border-box; }
+  body { width: 80mm; margin: 0; padding: 3mm 4mm 8mm; font: 12px/1.35 'Courier New', monospace; color: #000; background: #fff; }
+  .centro { text-align: center; }
+  .marca { font: 900 22px/1.1 Arial, sans-serif; letter-spacing: 3px; }
+  .titulo { font-weight: 700; font-size: 14px; margin: 6px 0 4px; letter-spacing: 2px; }
+  .peq { font-size: 10px; }
+  .grande { font-size: 22px; font-weight: 700; }
+  .fila { display: flex; justify-content: space-between; gap: 8px; }
+  .fila span:last-child { white-space: nowrap; }
+  .total { font-size: 16px; font-weight: 700; margin-top: 4px; }
+  .item { font-size: 16px; margin: 4px 0; }
+  .nota { font-size: 13px; padding-left: 14px; }
+  hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
+  p { margin: 8px 0 0; }`;
+
+// Imprime un ticket con el diálogo del navegador (ahí se elige la impresora térmica)
+export function imprimir(cuerpo) {
+  const marco = document.createElement('iframe');
+  marco.setAttribute('aria-hidden', 'true');
+  marco.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+  document.body.appendChild(marco);
+  const doc = marco.contentDocument;
+  doc.open();
+  doc.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Ticket</title><style>${ESTILO}</style></head><body>${cuerpo}</body></html>`);
+  doc.close();
+  const quitar = () => setTimeout(() => marco.remove(), 500);
+  marco.contentWindow.addEventListener('afterprint', quitar);
+  setTimeout(() => {
+    if (!marco.contentWindow) return; // ya lo quitaron
+    marco.contentWindow.focus();
+    marco.contentWindow.print();
+    setTimeout(() => marco.isConnected && marco.remove(), 60000); // por si el navegador no avisa afterprint
+  }, 50);
+}

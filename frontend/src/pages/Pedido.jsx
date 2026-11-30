@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { useEvento } from '../tiempoReal.js';
 import FotoProducto from '../FotoProducto.jsx';
+import { imprimir, precuenta } from '../imprimir.js';
 import { puede } from '../sesion.js';
 import { dinero, minutosDesde, tiempo } from '../formato.js';
 
@@ -124,6 +125,11 @@ export default function Pedido() {
         </div>
         {hayPromo && <span className="etiqueta promo">HAPPY HOUR</span>}
         {cuenta.estado === 'por_cobrar' && <span className="etiqueta roja">CUENTA</span>}
+        {cuenta.total > 0 && (
+          <button className="redondo" aria-label="Imprimir precuenta" title="Imprimir precuenta" onClick={() => imprimir(precuenta(cuenta))}>
+            🖨
+          </button>
+        )}
       </header>
 
       {error && <p className="error" role="alert">{error}</p>}

@@ -4,6 +4,7 @@ import api, { mensajeError } from '../api.js';
 import { useEvento } from '../tiempoReal.js';
 import { cerrarSesion, getUsuario } from '../sesion.js';
 import { minutosDesde } from '../formato.js';
+import { comanda, imprimir } from '../imprimir.js';
 
 export default function Barra() {
   const [datos, setDatos] = useState({ pendientes: [], listos: [] });
@@ -76,7 +77,12 @@ export default function Barra() {
             <article key={g.cuenta_id} className={`comanda ${color(min)}`}>
               <div className="fila-precio">
                 <span className="mesa-nombre">{g.destino}</span>
-                <span className={`negrita ${color(min)}`}>{min} min</span>
+                <span className={`negrita ${color(min)}`}>
+                  {min} min{' '}
+                  <button className="enlace" aria-label={`Imprimir comanda de ${g.destino}`} title="Imprimir comanda" onClick={() => imprimir(comanda(g))}>
+                    🖨
+                  </button>
+                </span>
               </div>
               <div className="tenue pequeno">
                 {g.salon} · {g.mesero}

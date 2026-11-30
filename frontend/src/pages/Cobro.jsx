@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { getUsuario } from '../sesion.js';
 import { dinero, METODOS, nombreMetodo } from '../formato.js';
+import { imprimir, precuenta } from '../imprimir.js';
 
 export default function Cobro() {
   const { id } = useParams();
@@ -151,6 +152,10 @@ export default function Cobro() {
           </div>
         </div>
       </header>
+
+      <button className="boton borde chico izquierda" onClick={() => imprimir(precuenta(cuenta, propina))}>
+        🖨 Imprimir precuenta
+      </button>
 
       {error && <p className="error" role="alert">{error}</p>}
       {cerrada && <p className="aviso">Esta cuenta ya está cerrada ({cuenta.estado}).</p>}

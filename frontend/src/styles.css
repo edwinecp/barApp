@@ -53,7 +53,7 @@ hr { border: 0; border-top: 1px solid #2e2823; margin: 6px 0; }
 .boton.principal { background: var(--ambar); border-color: var(--ambar); color: var(--fondo); font-weight: 700; }
 .boton.ancho { width: 100%; }
 .boton.listo { background: var(--verde); border-color: var(--verde); color: var(--fondo); font-weight: 700; }
-.redondo { width: 44px; height: 44px; border-radius: 22px; border: none; background: var(--superficie-2); font-size: 26px; line-height: 1; }
+.redondo { width: 44px; height: 44px; border-radius: 22px; border: none; background: var(--superficie-2); font-size: 26px; line-height: 1; flex: none; }
 .enlace { background: none; border: none; color: var(--tenue); text-decoration: underline; padding: 4px; min-width: 32px; min-height: 32px; }
 .campo { height: 46px; border-radius: 12px; border: 1px solid var(--borde); background: var(--fondo); padding: 0 12px; flex: 1; }
 .campo.monto { width: 140px; flex: none; text-align: right; font-weight: 600; }
