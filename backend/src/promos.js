@@ -27,16 +27,25 @@ export function vigente(promo, { dia, minuto }) {
   return minuto < fin && promo.dias.includes((dia + 6) % 7); // madrugada: cuenta el día anterior
 }
 
-// Precio de un producto con la mejor promo vigente (la que deja el precio más bajo)
+// Precio de un producto con la mejor promo vigente (la que deja más barata cada unidad).
+// En 2x1 el precio no cambia: se cobra la mitad de las unidades (ver cobrables); por unidad sale a la mitad.
 export function precioCon(producto, promos) {
-  let mejor = { precio: producto.precio, promo: null };
+  let mejor = { precio: producto.precio, promo: null, dosPorUno: false };
+  let efectivo = producto.precio;
   for (const p of promos) {
     if (p.producto_id !== producto.id && p.categoria_id !== producto.categoria_id) continue;
-    const precio = p.precio_promo ?? Math.round((producto.precio * (100 - p.porcentaje)) / 100);
-    if (precio < mejor.precio) mejor = { precio, promo: p };
+    const precio = p.dos_por_uno ? producto.precio : (p.precio_promo ?? Math.round((producto.precio * (100 - p.porcentaje)) / 100));
+    const porUnidad = p.dos_por_uno ? producto.precio / 2 : precio;
+    if (porUnidad < efectivo) {
+      efectivo = porUnidad;
+      mejor = { precio, promo: p, dosPorUno: Boolean(p.dos_por_uno) };
+    }
   }
   return mejor;
 }
+
+// 2x1: de n unidades pedidas juntas se cobran las impares (3 → 2) y el resto va de regalo
+export const cobrables = (n) => Math.ceil(n / 2);
 
 // Promos activas que valen ahora mismo
 export async function promosVigentes(db, fecha = new Date()) {

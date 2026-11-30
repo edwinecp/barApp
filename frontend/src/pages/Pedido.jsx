@@ -54,7 +54,8 @@ export default function Pedido() {
       if (i >= 0) return prev.map((x, j) => (j === i ? { ...x, cantidad: x.cantidad + 1 } : x));
       // Precio de referencia para el total en pantalla; el servidor decide el precio final al enviar
       const precio = p.promo?.precio ?? p.precio;
-      return [...prev, { clave: siguienteClave++, producto_id: p.id, nombre: p.nombre, precio, cantidad: 1, nota: '' }];
+      const dos = Boolean(p.promo?.dos_por_uno);
+      return [...prev, { clave: siguienteClave++, producto_id: p.id, nombre: p.nombre, precio, dos, cantidad: 1, nota: '' }];
     });
   }
 
@@ -104,7 +105,9 @@ export default function Pedido() {
   const cerrada = !['abierta', 'por_cobrar'].includes(cuenta.estado);
   const categoria = carta.find((c) => c.id === categoriaId);
   const hayPromo = carta.some((c) => c.productos.some((p) => p.promo));
-  const totalNuevos = nuevos.reduce((s, x) => s + x.cantidad * x.precio, 0);
+  // En 2x1 se cobra la mitad (redondeando hacia arriba), igual que hace el servidor
+  const totalLinea = (x) => (x.dos ? Math.ceil(x.cantidad / 2) : x.cantidad) * x.precio;
+  const totalNuevos = nuevos.reduce((s, x) => s + totalLinea(x), 0);
   const destino = cuenta.mesa_nombre ? `Mesa ${cuenta.mesa_nombre}` : cuenta.nombre_cliente;
 
   return (
@@ -146,7 +149,12 @@ export default function Pedido() {
                 <FotoProducto producto={p} />
                 <div className="crece">
                   <div className="negrita">{p.nombre}</div>
-                  {p.promo ? (
+                  {p.promo?.dos_por_uno ? (
+                    <div className="pequeno">
+                      {dinero(p.precio)} <span className="ambar negrita">2x1</span>
+                      <span className="tenue"> · {p.promo.nombre}</span>
+                    </div>
+                  ) : p.promo ? (
                     <div className="pequeno">
                       <s className="tenue">{dinero(p.precio)}</s> <span className="ambar negrita">{dinero(p.promo.precio)}</span>
                       <span className="tenue"> · {p.promo.nombre}</span>
@@ -186,7 +194,7 @@ export default function Pedido() {
                     onChange={(e) => cambiarNota(x.clave, e.target.value)}
                   />
                 </div>
-                <span>{dinero(x.cantidad * x.precio)}</span>
+                <span>{x.dos && x.cantidad > 1 && <span className="ambar pequeno">2x1 </span>}{dinero(totalLinea(x))}</span>
               </div>
             ))}
           </>

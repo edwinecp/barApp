@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { query, tx } from '../db.js';
 import { auth } from '../auth.js';
 import { httpError, avisar } from '../errores.js';
-import { precioCon, promosVigentes } from '../promos.js';
+import { cobrables, precioCon, promosVigentes } from '../promos.js';
 
 const router = Router();
 const ABIERTAS = ['abierta', 'por_cobrar'];
@@ -96,6 +96,29 @@ router.get('/:id', auth(), async (req, res) => {
   res.json(await cargarCuenta(req.params.id));
 });
 
+// Registra una línea vendida y descuenta su inventario según la receta
+// (sin receta no descuenta; el stock puede quedar negativo)
+async function venderLinea(db, { cuenta, producto, cantidad, precio, promoId, nota, usuario }) {
+  const item = await db.query(
+    // costo_unit: el costo de la receta queda congelado al vender, igual que el precio
+    `INSERT INTO pedido_items (cuenta_id, producto_id, cantidad, precio_unit, nota, creado_por, costo_unit,
+                               precio_lista, promocion_id)
+     VALUES ($1, $2, $3, $4, $5, $6,
+             (SELECT ROUND(SUM(r.cantidad * i.costo_unidad), 2) FROM recetas r
+              JOIN insumos i ON i.id = r.insumo_id WHERE r.producto_id = $2),
+             $7, $8)
+     RETURNING id`,
+    [cuenta, producto.id, cantidad, precio, nota, usuario, producto.precio, promoId],
+  );
+  await db.query(
+    `WITH r AS (SELECT insumo_id, cantidad * $2 AS total FROM recetas WHERE producto_id = $1),
+          m AS (INSERT INTO movimientos_inv (insumo_id, tipo, cantidad, referencia_id, usuario_id)
+                SELECT insumo_id, 'venta', -total, $3, $4 FROM r)
+     UPDATE insumos i SET stock_actual = i.stock_actual - r.total FROM r WHERE i.id = r.insumo_id`,
+    [producto.id, cantidad, item.rows[0].id, usuario],
+  );
+}
+
 // POST /api/cuentas/:id/items  { items: [{ producto_id, cantidad, nota }] }
 router.post('/:id/items', atienden, async (req, res) => {
   const items = Array.isArray(req.body?.items) ? req.body.items : [];
@@ -109,26 +132,15 @@ router.post('/:id/items', atienden, async (req, res) => {
       if (!(cantidad > 0)) throw httpError(400, 'Cantidad inválida');
       const p = await db.query('SELECT id, categoria_id, precio FROM productos WHERE id = $1 AND activo', [it.producto_id]);
       if (!p.rows[0]) throw httpError(400, 'Uno de los productos ya no está disponible');
-      const { precio, promo } = precioCon(p.rows[0], promos);
-      const item = await db.query(
-        // costo_unit: el costo de la receta queda congelado al vender, igual que el precio
-        `INSERT INTO pedido_items (cuenta_id, producto_id, cantidad, precio_unit, nota, creado_por, costo_unit,
-                                   precio_lista, promocion_id)
-         VALUES ($1, $2, $3, $4, $5, $6,
-                 (SELECT ROUND(SUM(r.cantidad * i.costo_unidad), 2) FROM recetas r
-                  JOIN insumos i ON i.id = r.insumo_id WHERE r.producto_id = $2),
-                 $7, $8)
-         RETURNING id`,
-        [req.params.id, it.producto_id, cantidad, precio, it.nota?.trim() || null, req.user.id, p.rows[0].precio, promo?.id ?? null],
-      );
-      // Descontar inventario según la receta (sin receta no descuenta; el stock puede quedar negativo)
-      await db.query(
-        `WITH r AS (SELECT insumo_id, cantidad * $2 AS total FROM recetas WHERE producto_id = $1),
-              m AS (INSERT INTO movimientos_inv (insumo_id, tipo, cantidad, referencia_id, usuario_id)
-                    SELECT insumo_id, 'venta', -total, $3, $4 FROM r)
-         UPDATE insumos i SET stock_actual = i.stock_actual - r.total FROM r WHERE i.id = r.insumo_id`,
-        [it.producto_id, cantidad, item.rows[0].id, req.user.id],
-      );
+      const { precio, promo, dosPorUno } = precioCon(p.rows[0], promos);
+      const linea = { cuenta: req.params.id, producto: p.rows[0], nota: it.nota?.trim() || null, usuario: req.user.id };
+      // 2x1: se cobran las impares (3 → 2) y el resto queda en una línea a $0 con la promo, para el reporte
+      const pagan = dosPorUno ? cobrables(cantidad) : cantidad;
+      await venderLinea(db, { ...linea, cantidad: pagan, precio, promoId: dosPorUno ? null : (promo?.id ?? null) });
+      if (pagan < cantidad) {
+        const nota = [linea.nota, '2x1'].filter(Boolean).join(' · ');
+        await venderLinea(db, { ...linea, nota, cantidad: cantidad - pagan, precio: 0, promoId: promo.id });
+      }
     }
     // Si habían pedido la cuenta y piden otra ronda, vuelve a quedar abierta
     await db.query("UPDATE cuentas SET estado = 'abierta' WHERE id = $1", [req.params.id]);

@@ -41,7 +41,7 @@ export default function Promociones() {
         ? {
             ...p,
             objetivo: p.producto_id ? 'producto' : 'categoria',
-            descuento: p.precio_promo != null ? 'precio' : 'porcentaje',
+            descuento: p.dos_por_uno ? 'dos' : p.precio_promo != null ? 'precio' : 'porcentaje',
             producto_id: p.producto_id ?? '',
             categoria_id: p.categoria_id ?? '',
             precio_promo: p.precio_promo ?? '',
@@ -59,6 +59,7 @@ export default function Promociones() {
       categoria_id: f.objetivo === 'categoria' ? Number(f.categoria_id) || null : null,
       precio_promo: f.descuento === 'precio' ? f.precio_promo : null,
       porcentaje: f.descuento === 'porcentaje' ? f.porcentaje : null,
+      dos_por_uno: f.descuento === 'dos',
       dias: f.dias,
       hora_inicio: f.hora_inicio,
       hora_fin: f.hora_fin,
@@ -120,11 +121,13 @@ export default function Promociones() {
       )}
 
       <div className="pestanas">
-        {[['precio', 'Precio especial'], ['porcentaje', '% de descuento']].map(([v, t]) => (
+        {[['precio', 'Precio especial'], ['porcentaje', '% de descuento'], ['dos', '2x1']].map(([v, t]) => (
           <button type="button" key={v} className={f.descuento === v ? 'chip activo' : 'chip'} onClick={() => setF({ ...f, descuento: v })}>{t}</button>
         ))}
       </div>
-      {f.descuento === 'precio' ? (
+      {f.descuento === 'dos' ? (
+        <p className="tenue pequeno">Lleva dos, paga uno: de cada par pedido junto se cobra uno. Si piden 3, se cobran 2.</p>
+      ) : f.descuento === 'precio' ? (
         <>
           <label className="pequeno tenue" htmlFor="pr-precio">Precio durante la promo{producto && ` (normal ${dinero(producto.precio)})`}</label>
           <input id="pr-precio" className="campo" type="number" min="0" step="500" inputMode="numeric" {...campo('precio_promo')} />
@@ -195,7 +198,7 @@ export default function Promociones() {
                 </div>
                 <div className="pequeno">
                   {p.producto ?? `Toda la categoría ${p.categoria}`} ·{' '}
-                  <span className="ambar">{p.precio_promo != null ? dinero(p.precio_promo) : `−${p.porcentaje}%`}</span>
+                  <span className="ambar">{p.dos_por_uno ? '2x1' : p.precio_promo != null ? dinero(p.precio_promo) : `−${p.porcentaje}%`}</span>
                 </div>
                 <div className="tenue pequeno">
                   {textoDias(p.dias)} · {hora12(p.hora_inicio)} a {hora12(p.hora_fin)}

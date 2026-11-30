@@ -55,7 +55,7 @@ router.get('/', auth(), async (req, res) => {
   const promos = await promosVigentes({ query });
   for (const p of productos) {
     const { precio, promo } = precioCon(p, promos);
-    if (promo) p.promo = { nombre: promo.nombre, precio };
+    if (promo) p.promo = { nombre: promo.nombre, precio, dos_por_uno: Boolean(promo.dos_por_uno) };
   }
   res.json(
     categorias.map((c) => ({ ...c, productos: productos.filter((p) => p.categoria_id === c.id) })),

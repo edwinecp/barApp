@@ -181,13 +181,15 @@ CREATE TABLE promociones (
   nombre TEXT NOT NULL,
   producto_id INT REFERENCES productos(id),     -- uno de los dos: producto o categoría
   categoria_id INT REFERENCES categorias(id),
-  precio_promo NUMERIC(12,2),                   -- uno de los dos: precio fijo o porcentaje
+  precio_promo NUMERIC(12,2),                   -- precio fijo (o porcentaje, o 2x1)
   porcentaje NUMERIC(5,2) CHECK (porcentaje > 0 AND porcentaje <= 100),  -- migración 008
   dias INT[] NOT NULL,                          -- 0=domingo … 6=sábado (día en que empieza la noche)
   hora_inicio TIME NOT NULL, hora_fin TIME NOT NULL,  -- si fin < inicio, cruza la medianoche
   activa BOOLEAN NOT NULL DEFAULT true,
+  dos_por_uno BOOLEAN NOT NULL DEFAULT false,   -- 2x1 (migración 009)
   CONSTRAINT promociones_un_objetivo CHECK ((producto_id IS NULL) <> (categoria_id IS NULL)),
-  CONSTRAINT promociones_un_descuento CHECK ((precio_promo IS NULL) <> (porcentaje IS NULL))
+  -- uno de los tres: precio fijo, porcentaje o 2x1
+  CONSTRAINT promociones_un_descuento CHECK ((precio_promo IS NOT NULL)::int + (porcentaje IS NOT NULL)::int + dos_por_uno::int = 1)
 );
 
 -- promociones se crea después de pedido_items (migración 008)

@@ -1,7 +1,7 @@
 // Pruebas de la lógica de promociones: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ahoraEnBar, vigente, precioCon } from './promos.js';
+import { ahoraEnBar, vigente, precioCon, cobrables } from './promos.js';
 
 const viernes = 5, sabado = 6, domingo = 0;
 const happy = { activa: true, dias: [viernes], hora_inicio: '18:00:00', hora_fin: '20:00:00' };
@@ -39,10 +39,20 @@ test('precio: fijo, porcentaje por categoría y la mejor de varias', () => {
     { producto_id: null, categoria_id: 10, precio_promo: null, porcentaje: 30 }, // 4.200: gana
     { producto_id: 2, categoria_id: null, precio_promo: 100, porcentaje: null }, // otro producto
   ];
-  assert.deepEqual(precioCon(aguila, promos), { precio: 4200, promo: promos[1] });
+  assert.deepEqual(precioCon(aguila, promos), { precio: 4200, promo: promos[1], dosPorUno: false });
   assert.equal(precioCon(aguila, []).precio, 6000);
   // una "promo" que sube el precio nunca se aplica
   assert.equal(precioCon(aguila, [{ producto_id: 1, precio_promo: 9000 }]).promo, null);
+});
+
+test('2x1: precio igual, gana si por unidad sale más barato, y cuántas se cobran', () => {
+  const aguila = { id: 1, categoria_id: 10, precio: 6000 };
+  const dos = { producto_id: 1, dos_por_uno: true };
+  const r = precioCon(aguila, [dos, { producto_id: 1, precio_promo: 4000 }]);
+  assert.equal(r.dosPorUno, true); // 3.000 por unidad le gana a 4.000
+  assert.equal(r.precio, 6000);
+  assert.equal(precioCon(aguila, [dos, { producto_id: 1, precio_promo: 2500 }]).dosPorUno, false); // 2.500 < 3.000
+  assert.deepEqual([1, 2, 3, 4, 5].map(cobrables), [1, 1, 2, 2, 3]);
 });
 
 test('ahoraEnBar usa la hora de Colombia', () => {

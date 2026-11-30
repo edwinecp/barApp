@@ -114,8 +114,8 @@ Cada punto es independiente; se pueden hacer en el orden que el bar necesite.
 - [x] Página `/admin/promociones`.
 
 ### 4.2 — Combos y 2x1
-- [ ] Producto tipo combo con sus componentes (para descontar inventario de cada uno).
-- [ ] Regla 2x1 por producto en una franja horaria.
+- [x] Producto tipo combo con sus componentes (para descontar inventario de cada uno).
+- [x] Regla 2x1 por producto en una franja horaria.
 
 ### 4.3 — Descuentos y cortesías en el cobro
 - [ ] Descuento por porcentaje o valor, y cortesía de un ítem (precio 0), solo cajero/admin y con motivo obligatorio. Aparecen en el reporte de anulaciones y descuentos.

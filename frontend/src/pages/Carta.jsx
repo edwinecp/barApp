@@ -152,7 +152,7 @@ export default function Carta() {
               <select id="prod-tipo" className="campo" value={tipoNuevo} onChange={(e) => setProducto({ ...producto, tipo: e.target.value })}>
                 <option value="botella">Botella (stock en botellas)</option>
                 <option value="unidad">Unidad (cerveza, agua, dulce…)</option>
-                <option value="preparado">Preparado (trago con receta)</option>
+                <option value="preparado">Preparado o combo (con receta)</option>
               </select>
               {tipoNuevo === 'botella' && (
                 <>
