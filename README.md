@@ -1,7 +1,8 @@
 # Urumita · Boutique de licores — sistema del bar
 
 Login con PIN, mesas por salón, pedidos a la barra en tiempo real, cobro con pago mixto,
-carta con fotos, inventario por botella, cuadre de caja por turno, conteo de botellas y reportes.
+carta con fotos, inventario por botella, cuadre de caja por turno, conteo de botellas, reportes,
+happy hour y 2x1, descuentos y cortesías, dividir cuenta, impresión de tickets, menú QR y reservas.
 
 - **backend/**: Node.js + Express + Socket.io (API en el puerto 4000)
 - **frontend/**: React + Vite (app en el puerto 5173)
@@ -60,24 +61,40 @@ La IP aparece en la terminal de Vite como "Network".
 
 Cámbialos en **Admin → Usuarios** antes de usar el sistema de verdad.
 
+## Pruebas automáticas
+
+```bash
+cd backend && npm test     # lógica de promociones (horarios que cruzan la medianoche, 2x1)
+cd frontend && npm test    # tickets de impresión
+```
+
 ## Antes de la primera noche
 
 1. **Admin → Inventario**: en cada producto, *Ajuste / conteo* con las botellas y unidades que hay.
 2. **Admin → Carta**: revisa precios, sube las fotos (📷) y pon el costo por botella (o registra una compra).
 3. **Admin → Salones y mesas**: deja los salones y mesas reales.
+4. **Admin → Códigos QR**: pon la dirección con la que los celulares abren la app e imprime un QR por mesa.
+5. **Admin → Promociones**: crea el happy hour (precio especial, % o 2x1, por días y horas).
 
 ## Una noche
 
 1. La cajera (2222) entra a **Caja** y abre el turno con la base de efectivo. Sin caja abierta no se abren mesas.
 2. El mesero (3333) toca una mesa, agrega productos y **Enviar a barra**: se descuenta el inventario.
 3. La barra (4444) ve el pedido al instante y lo marca **Listo**.
-4. El mesero toca **Pedir cuenta**; la cajera cobra (efectivo, tarjeta, Nequi, Daviplata, transferencia, mixto).
+4. El mesero toca **Pedir cuenta** (🖨 imprime la precuenta); la cajera cobra: efectivo, tarjeta, Nequi,
+   Daviplata, transferencia o mixto. Puede dar **cortesías** (🎁) y **descuentos** con motivo, y **dividir**
+   la cuenta en partes iguales o pasar productos a una cuenta aparte. La barra imprime comandas (🖨).
 5. Al final, **Caja → Cerrar caja**: cuenta el efectivo y lo recibido por cada medio; la app muestra
    la diferencia contra lo esperado y lo guarda.
 6. Después, **Contar botellas**: botellas cerradas + ml de la abierta. La diferencia queda en botellas,
    en pesos y en tragos, y el inventario se corrige a lo contado.
 7. **Admin → Reportes** (la cajera, desde Caja): ventas por noche, hora, salón y medio de pago; productos
    y márgenes; meseros y propinas; diferencias de caja e inventario; anulaciones. Cada sección baja a CSV.
+
+## Reservas
+
+En **Reservas** (admin y cajera): nombre, teléfono, personas, fecha, hora, salón y mesa. La mesa aparece
+"Reservada" en el mapa desde 30 min antes; al abrirla, la reserva queda como "Llegó".
 
 ## Cómo está armado el inventario
 
@@ -106,19 +123,25 @@ Cámbialos en **Admin → Usuarios** antes de usar el sistema de verdad.
 | GET | /api/inventario/movimientos | admin, cajero |
 | POST | /api/inventario/movimientos | admin |
 | GET | /api/reportes?desde=&hasta= (el cajero ve solo sus turnos) | admin, cajero |
+| GET/POST/PATCH | /api/promociones | admin |
+| GET | /api/publico/carta?mesa= (menú QR, sin sesión) | todos |
+| GET | /api/reservas?desde=&hasta= | todos |
+| POST/PATCH | /api/reservas | admin, cajero |
 | GET | /api/turnos/actual | todos |
 | POST | /api/turnos/abrir, /api/turnos/actual/cerrar | admin, cajero |
 | GET | /api/turnos/actual/resumen | admin, cajero |
 | POST | /api/cuentas (requiere caja abierta) | admin, cajero, mesero |
 | GET | /api/cuentas/:id | todos |
 | POST | /api/cuentas/:id/items, /pedir-cuenta, /trasladar | admin, cajero, mesero |
-| POST | /api/cuentas/:id/items/:itemId/anular, /api/cuentas/:id/pagar | admin, cajero |
+| POST | /api/cuentas/:id/items/:itemId/anular, /cortesia, /api/cuentas/:id/pagar | admin, cajero |
+| PUT/DELETE | /api/cuentas/:id/descuento | admin, cajero |
+| POST | /api/cuentas/:id/dividir | admin, cajero, mesero |
 | GET | /api/barra | todos |
 | POST | /api/barra/listo, /api/barra/entregado | barra / todos |
 
-Eventos en tiempo real (Socket.io): `mesas:update`, `barra:update`, `carta:update`, `turno:update`.
+Eventos en tiempo real (Socket.io): `mesas:update`, `barra:update`, `carta:update`, `turno:update`, `reservas:update`.
 
-## Próximo (Fase 4)
+## Pendiente
 
-Extras según lo que el bar necesite: happy hour, combos, descuentos y cortesías, dividir cuenta, impresión,
-menú QR, reservas, factura electrónica y puesta en producción (ver docs/FASES.md).
+- Pedir desde el menú QR (opcional de 4.6).
+- Factura electrónica DIAN (4.8) y puesta en producción con copias de seguridad (4.9).

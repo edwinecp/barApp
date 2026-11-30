@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { query } from '../db.js';
+import { query, ZONA } from '../db.js';
 import { auth } from '../auth.js';
 import { httpError, avisar } from '../errores.js';
 
@@ -20,11 +20,20 @@ router.get('/', auth(), async (req, res) => {
     await query(`
       SELECT m.id, m.salon_id, m.nombre, m.capacidad, m.activa,
              c.id AS cuenta_id, c.estado AS cuenta_estado, c.abierta_en,
-             COALESCE(t.total, 0) AS total
+             COALESCE(t.total, 0) AS total,
+             r.nombre AS reserva_nombre, r.personas AS reserva_personas,
+             to_char(r.fecha_hora AT TIME ZONE $1, 'HH24:MI') AS reserva_hora
       FROM mesas m
       LEFT JOIN cuentas c ON c.mesa_id = m.id AND c.estado IN ('abierta', 'por_cobrar')
       ${TOTAL_CUENTA}
-      ORDER BY m.salon_id, length(m.nombre), m.nombre`)
+      -- Reservada: desde 30 min antes hasta 1 hora después (por si llegan tarde)
+      LEFT JOIN LATERAL (
+        SELECT nombre, personas, fecha_hora FROM reservas
+        WHERE mesa_id = m.id AND estado = 'pendiente'
+          AND now() BETWEEN fecha_hora - interval '30 minutes' AND fecha_hora + interval '1 hour'
+        ORDER BY fecha_hora LIMIT 1
+      ) r ON true
+      ORDER BY m.salon_id, length(m.nombre), m.nombre`, [ZONA])
   ).rows;
 
   const cuentasNombre = (

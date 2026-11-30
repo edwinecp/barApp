@@ -5,6 +5,12 @@ import { useEvento } from '../tiempoReal.js';
 import { getUsuario, cerrarSesion, puede } from '../sesion.js';
 import { dinero, minutosDesde, tiempo } from '../formato.js';
 
+// '21:30' → '9:30 p. m.'
+const hora12 = (h) => {
+  const [hh, mm] = h.split(':').map(Number);
+  return `${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'a. m.' : 'p. m.'}`;
+};
+
 export default function Mesas() {
   const [salones, setSalones] = useState([]);
   const [salonId, setSalonId] = useState(() => Number(localStorage.getItem('salonId')) || null);
@@ -99,6 +105,11 @@ export default function Mesas() {
                 Caja
               </button>
             )}
+            {puede('admin', 'cajero') && (
+              <button className="enlace ambar" onClick={() => navigate('/reservas')}>
+                Reservas
+              </button>
+            )}
             {puede('admin') && (
               <button className="enlace ambar" onClick={() => navigate('/admin')}>
                 Admin
@@ -137,6 +148,7 @@ export default function Mesas() {
         <span><i className="dot libre" /> Libre</span>
         <span><i className="dot ocupada" /> Ocupada</span>
         <span><i className="dot cobrar" /> Pidió la cuenta</span>
+        <span><i className="dot reservada" /> Reservada</span>
       </div>
 
       {error && <p className="error" role="alert">{error}</p>}
@@ -174,7 +186,7 @@ export default function Mesas() {
         {salon?.mesas
           .filter((m) => m.activa)
           .map((m) => (
-            <button key={m.id} className={clase(m.cuenta_estado)} onClick={() => tocarMesa(m)}>
+            <button key={m.id} className={!m.cuenta_id && m.reserva_nombre ? 'mesa reservada' : clase(m.cuenta_estado)} onClick={() => tocarMesa(m)}>
               <span className="mesa-nombre">
                 {m.nombre}
                 {m.cuenta_estado === 'por_cobrar' && <em>CUENTA</em>}
@@ -183,6 +195,13 @@ export default function Mesas() {
                 <span>
                   <strong>{dinero(m.total)}</strong>
                   <small>{tiempo(minutosDesde(m.abierta_en))}</small>
+                </span>
+              ) : m.reserva_nombre ? (
+                <span className="reserva">
+                  <small className="negrita">Reserva {hora12(m.reserva_hora)}</small>
+                  <small>
+                    {m.reserva_nombre} · {m.reserva_personas}p
+                  </small>
                 </span>
               ) : (
                 <small className="tenue">Libre · {m.capacidad} pers.</small>

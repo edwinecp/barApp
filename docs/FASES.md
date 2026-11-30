@@ -1,6 +1,6 @@
 # BaresApp — Plan por fases
 
-Estado: **Fase 3 terminada** (Fase 3: conteo de botellas al cierre, alertas de stock, reportes con CSV y datos de demo. Fase 1: login con PIN, mesas, pedidos, barra en tiempo real, cobro, traslados. Fase 2: admin de salones, carta con fotos, usuarios, inventario por botella con productos directos y preparados, compras con costo promedio, mermas, ajustes, turnos y cuadre de caja).
+Estado: **Fase 4 en curso: 4.1 a 4.7 terminados** (Fase 4: happy hour y promociones, combos y 2x1, descuentos y cortesías, dividir cuenta, impresión, menú QR, reservas. Fase 3: conteo de botellas al cierre, alertas de stock, reportes con CSV y datos de demo. Fase 1: login con PIN, mesas, pedidos, barra en tiempo real, cobro, traslados. Fase 2: admin de salones, carta con fotos, usuarios, inventario por botella con productos directos y preparados, compras con costo promedio, mermas, ajustes, turnos y cuadre de caja).
 
 Cada fase lista sus pasos en orden. Hacer un paso, probarlo y seguir.
 
@@ -131,7 +131,7 @@ Cada punto es independiente; se pueden hacer en el orden que el bar necesite.
 - [ ] Opcional: que el cliente pida desde el QR y el pedido quede "por confirmar" para el mesero.
 
 ### 4.7 — Reservas
-- [ ] Reservas por fecha, hora, número de personas y salón; la mesa aparece "reservada" en el mapa desde 30 min antes.
+- [x] Reservas por fecha, hora, número de personas y salón; la mesa aparece "reservada" en el mapa desde 30 min antes.
 
 ### 4.8 — Factura electrónica DIAN
 - [ ] Integrarse con un proveedor autorizado (API de facturación electrónica / documento equivalente POS). No construir la firma electrónica a mano.

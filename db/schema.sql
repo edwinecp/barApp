@@ -3,7 +3,7 @@
 
 SET search_path TO bar_app;  -- nunca en public: la base es compartida con Futarix
 
-DROP TABLE IF EXISTS promociones, conteos, movimientos_inv, pagos, pedido_items, cuentas, turno_cierres,
+DROP TABLE IF EXISTS reservas, promociones, conteos, movimientos_inv, pagos, pedido_items, cuentas, turno_cierres,
   turnos, recetas, insumos, productos, categorias, salon_meseros, mesas, salones, usuarios, migraciones CASCADE;
 
 -- Migraciones ya aplicadas (db/migraciones). db:setup las marca todas, porque este archivo ya las incluye.
@@ -201,6 +201,22 @@ CREATE TABLE promociones (
   -- uno de los tres: precio fijo, porcentaje o 2x1
   CONSTRAINT promociones_un_descuento CHECK ((precio_promo IS NOT NULL)::int + (porcentaje IS NOT NULL)::int + dos_por_uno::int = 1)
 );
+
+-- Reservas (migración 012): la mesa aparece "reservada" en el mapa desde 30 min antes
+CREATE TABLE reservas (
+  id SERIAL PRIMARY KEY,
+  nombre TEXT NOT NULL,
+  telefono TEXT,
+  personas INT NOT NULL CHECK (personas > 0),
+  fecha_hora TIMESTAMPTZ NOT NULL,
+  salon_id INT NOT NULL REFERENCES salones(id),
+  mesa_id INT REFERENCES mesas(id),
+  notas TEXT,
+  estado TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'llego', 'no_vino', 'cancelada')),
+  creado_por INT REFERENCES usuarios(id),
+  creado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX reservas_fecha ON reservas (fecha_hora);
 
 -- promociones se crea después de pedido_items (migración 008)
 ALTER TABLE pedido_items ADD CONSTRAINT pedido_items_promocion_fk FOREIGN KEY (promocion_id) REFERENCES promociones(id);

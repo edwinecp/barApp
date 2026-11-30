@@ -86,6 +86,14 @@ router.post('/', atienden, async (req, res) => {
       [salonId, mesa_id || null, nombre_cliente?.trim() || null, req.user.id],
     );
     if (!rows[0]) throw httpError(400, 'La caja no está abierta');
+    // Si la mesa estaba reservada para esta hora, el cliente llegó
+    if (mesa_id) {
+      await query(
+        `UPDATE reservas SET estado = 'llego' WHERE mesa_id = $1 AND estado = 'pendiente'
+           AND now() BETWEEN fecha_hora - interval '30 minutes' AND fecha_hora + interval '1 hour'`,
+        [mesa_id],
+      );
+    }
     avisar(req, 'mesas:update');
     res.status(201).json({ id: rows[0].id });
   } catch (e) {

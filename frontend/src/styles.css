@@ -236,3 +236,10 @@ input[type='number']::-webkit-inner-spin-button, input[type='number']::-webkit-o
   .qr-hoja { grid-template-columns: repeat(3, 1fr); gap: 8mm; }
   .qr-tarjeta { border: 1px dashed #999; break-inside: avoid; }
 }
+.mesa.reservada { border: 1.5px solid #6d8fd6; background: #182033; }
+.mesa.reservada .reserva { display: flex; flex-direction: column; min-width: 0; }
+.mesa.reservada .reserva small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mesa.reservada .reserva small:first-child { color: #9db6ec; }
+.dot.reservada { background: #6d8fd6; }
+.leyenda { flex-wrap: wrap; row-gap: 4px; }
+.tarjeta.inactiva { opacity: 0.6; }
