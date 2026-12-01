@@ -4,6 +4,7 @@ services:
   - type: web
     name: urumita-api
     runtime: node
+    region: virginia # la misma zona de la base en Supabase (us-east-1): menos demora por consulta
     plan: starter # el plan gratis se duerme y tarda ~1 minuto en despertar: no sirve para el bar
     rootDir: backend
     buildCommand: npm ci
