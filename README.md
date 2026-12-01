@@ -68,6 +68,8 @@ Cámbialos en **Admin → Usuarios** antes de usar el sistema de verdad.
   `frontend/vercel.json` ya hace que las rutas como `/menu` o `/mesas` abran al recargar.
 - **Backend → Render**: New → Blueprint → este repositorio (usa `render.yaml`). Pide `DATABASE_URL`
   (la misma de `backend/.env`) y `FRONTEND_URL` (la dirección de Vercel). `JWT_SECRET` se genera solo.
+  Plan gratis: se duerme tras 15 min sin uso. Para que esté despierto en la noche, en https://cron-job.org
+  programa una llamada a `https://TU-BACKEND.onrender.com/api/salud` cada 10 min en el horario del bar.
   El backend no puede ir en Vercel: es un servidor siempre encendido con tiempo real (Socket.io).
 - **Base → Supabase**, esquema `bar_app`. Para probar en tu PC sin tocar los datos reales, en
   `backend/.env` pon `DB_SCHEMA=bar_app_dev` y corre `npm run db:setup`.

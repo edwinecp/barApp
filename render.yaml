@@ -5,7 +5,9 @@ services:
     name: urumita-api
     runtime: node
     region: virginia # la misma zona de la base en Supabase (us-east-1): menos demora por consulta
-    plan: starter # el plan gratis se duerme y tarda ~1 minuto en despertar: no sirve para el bar
+    # shortcut: el plan gratis se duerme tras 15 min sin uso (~1 min en despertar); se mantiene despierto
+    # en horario del bar con un ping externo a /api/salud. Pasar a "starter" si molesta o crece el uso.
+    plan: free
     rootDir: backend
     buildCommand: npm ci
     startCommand: npm start
