@@ -75,6 +75,9 @@ hr { border: 0; border-top: 1px solid #2e2823; margin: 6px 0; }
 .tecla.fantasma { background: transparent; color: var(--tenue); }
 
 /* ---------- Pestañas ---------- */
+.buscador { position: relative; display: flex; }
+.buscador .campo { font-size: 16px; padding-right: 48px; } /* con menos de 16px el iPhone hace zoom al escribir */
+.buscador button { position: absolute; right: 1px; top: 1px; width: 44px; height: 44px; border: none; background: none; color: var(--tenue); font-size: 16px; }
 .pestanas { display: flex; gap: 8px; flex-wrap: wrap; }
 .pestanas.desliza { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
 .pestana { height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--borde); background: transparent; font-weight: 500; white-space: nowrap; display: flex; align-items: center; gap: 6px; }

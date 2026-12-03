@@ -108,7 +108,7 @@ cd frontend && npm test    # tickets de impresión
 
 1. La cajera (2222) entra a **Caja** y abre el turno. Si hay base fija (**Admin → Ajustes**) abre siempre con esa; si no,
    la escribe. Sin caja abierta no se abren mesas.
-2. El mesero (3333) toca una mesa, agrega productos y **Enviar a barra**: se descuenta el inventario.
+2. El mesero (3333) toca una mesa, agrega productos (por categoría o con el buscador) y **Enviar a barra**: se descuenta el inventario.
 3. La barra (4444) ve el pedido al instante y lo marca **Listo**.
 4. El mesero toca **Pedir cuenta** (🖨 imprime la precuenta); la cajera cobra: efectivo, tarjeta, Nequi,
    Daviplata, transferencia o mixto. Antes de cerrar la mesa debe escribir **cuánto dieron de propina** (10 %, otro valor

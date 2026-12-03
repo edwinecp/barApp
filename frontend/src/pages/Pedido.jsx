@@ -5,7 +5,7 @@ import { useEvento } from '../tiempoReal.js';
 import FotoProducto from '../FotoProducto.jsx';
 import { imprimir, precuenta } from '../imprimir.js';
 import { puede } from '../sesion.js';
-import { dinero, minutosDesde, tiempo } from '../formato.js';
+import { buscarProductos, dinero, minutosDesde, tiempo } from '../formato.js';
 
 const ESTADOS = { pendiente: 'En barra', listo: 'Listo', entregado: 'Entregado', anulado: 'Anulado' };
 let siguienteClave = 1;
@@ -16,6 +16,7 @@ export default function Pedido() {
   const [cuenta, setCuenta] = useState(null);
   const [carta, setCarta] = useState([]);
   const [categoriaId, setCategoriaId] = useState(null);
+  const [buscar, setBuscar] = useState('');
   const [nuevos, setNuevos] = useState([]); // productos de la ronda que aún no se envían
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
@@ -79,6 +80,7 @@ export default function Pedido() {
       });
       setCuenta(data);
       setNuevos([]);
+      setBuscar('');
     } catch (e) {
       setError(mensajeError(e));
     } finally {
@@ -104,7 +106,8 @@ export default function Pedido() {
   }
 
   const cerrada = !['abierta', 'por_cobrar'].includes(cuenta.estado);
-  const categoria = carta.find((c) => c.id === categoriaId);
+  const buscando = buscar.trim() !== '';
+  const productos = buscando ? buscarProductos(carta, buscar) : (carta.find((c) => c.id === categoriaId)?.productos ?? []);
   const hayPromo = carta.some((c) => c.productos.some((p) => p.promo));
   // En 2x1 se cobra la mitad (redondeando hacia arriba), igual que hace el servidor
   const totalLinea = (x) => (x.dos ? Math.ceil(x.cantidad / 2) : x.cantidad) * x.precio;
@@ -137,12 +140,39 @@ export default function Pedido() {
 
       {!cerrada && (
         <>
+          {/* Enter solo esconde el teclado del celular */}
+          <form
+            className="buscador"
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              document.activeElement.blur();
+            }}
+          >
+            <label className="oculto" htmlFor="buscar-producto">Buscar producto</label>
+            <input
+              id="buscar-producto"
+              className="campo"
+              placeholder="🔍 Buscar producto…"
+              autoComplete="off"
+              autoCorrect="off"
+              enterKeyHint="search"
+              value={buscar}
+              onChange={(e) => setBuscar(e.target.value)}
+              onFocus={(e) => e.target.select()} // al volver a tocarlo, lo nuevo reemplaza lo anterior
+            />
+            {buscar && (
+              <button type="button" aria-label="Borrar búsqueda" onClick={() => { setBuscar(''); document.getElementById('buscar-producto').focus(); }}>
+                ✕
+              </button>
+            )}
+          </form>
           <nav className="pestanas desliza" aria-label="Categorías">
             {carta.map((c) => (
               <button
                 key={c.id}
-                className={c.id === categoriaId ? 'pestana activa' : 'pestana'}
-                onClick={() => setCategoriaId(c.id)}
+                className={!buscando && c.id === categoriaId ? 'pestana activa' : 'pestana'}
+                onClick={() => { setCategoriaId(c.id); setBuscar(''); }}
               >
                 {c.nombre}
               </button>
@@ -150,7 +180,8 @@ export default function Pedido() {
           </nav>
 
           <section className="lista">
-            {categoria?.productos.map((p) => (
+            {buscando && !productos.length && <p className="tenue">No hay productos con “{buscar.trim()}”.</p>}
+            {productos.map((p) => (
               <div key={p.id} className="producto">
                 <FotoProducto producto={p} />
                 <div className="crece">

@@ -46,3 +46,17 @@ export const METODOS = [
   ['transferencia', 'Transferencia'],
 ];
 export const nombreMetodo = Object.fromEntries(METODOS);
+
+// Para buscar sin fijarse en tildes, mayúsculas ni signos: "Buchanan's Añejo" → "buchanans anejo"
+const simple = (t) => t.normalize('NFD').replace(/[^\p{L}\p{N}\s]/gu, '').toLowerCase();
+
+// Productos de toda la carta que tienen todas las palabras, en cualquier orden, en su nombre o categoría
+// ("750 buch", "ron viejo"). Primero los que empiezan por lo escrito.
+export function buscarProductos(carta, texto) {
+  const buscado = simple(texto).trim();
+  const palabras = buscado.split(/\s+/);
+  const empieza = (p) => simple(p.nombre).startsWith(buscado);
+  return carta
+    .flatMap((c) => c.productos.filter((p) => palabras.every((w) => simple(`${p.nombre} ${c.nombre}`).includes(w))))
+    .sort((a, b) => empieza(b) - empieza(a));
+}
