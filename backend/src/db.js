@@ -17,6 +17,9 @@ export const pool = new pg.Pool({
   options: `-c search_path=${esquema}`,
 });
 
+// Si se corta una conexión en reposo, el pool la reemplaza; sin este aviso, Node tumbaría todo el servidor
+pool.on('error', (e) => console.error('Conexión con la base perdida:', e.message));
+
 export const query = (text, params) => pool.query(text, params);
 
 // Ejecuta varias consultas dentro de una transacción

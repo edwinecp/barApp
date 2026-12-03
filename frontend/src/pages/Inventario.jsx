@@ -137,6 +137,7 @@ function Formulario({ modo, insumo, onListo }) {
     ml: modo === 'ajuste' && c ? String(Math.round((enStock % c) * 100) / 100) : '',
     precio: '',
     cantidad: modo === 'ajuste' && !c ? String(enStock) : '',
+    porCaja: '1',
     costoTotal: '',
     motivo: modo === 'ajuste' ? (insumo.stock_actual === 0 ? 'Inventario inicial' : 'Conteo físico') : '',
   });
@@ -146,7 +147,8 @@ function Formulario({ modo, insumo, onListo }) {
   const ver = (n) => existencias(n, insumo.unidad, c);
 
   // Cantidad en la unidad del sistema (ml para botellas)
-  const total = c ? (Number(f.botellas) || 0) * c + (Number(f.ml) || 0) : Number(f.cantidad);
+  const porCajas = modo === 'compra' && insumo.unidad === 'unidad'; // cerveza, agua…: se compra por cajas o canastas
+  const total = c ? (Number(f.botellas) || 0) * c + (Number(f.ml) || 0) : Number(f.cantidad) * (porCajas ? Number(f.porCaja) : 1);
   const costo = c ? (Number(f.botellas) || 0) * (Number(f.precio) || 0) : Number(f.costoTotal);
 
   async function guardar(e) {
@@ -195,8 +197,23 @@ function Formulario({ modo, insumo, onListo }) {
         </div>
       ) : (
         <>
-          <label className="pequeno tenue" htmlFor={id('c')}>{textos[0]}</label>
-          <input id={id('c')} {...num} {...campo('cantidad')} autoFocus />
+          {porCajas ? (
+            <div className="fila">
+              <div className="crece">
+                <label className="pequeno tenue" htmlFor={id('c')}>Cajas (o sueltas)</label>
+                <input id={id('c')} {...num} {...campo('cantidad')} autoFocus />
+              </div>
+              <div className="crece">
+                <label className="pequeno tenue" htmlFor={id('x')}>Unidades por caja</label>
+                <input id={id('x')} {...num} min="1" step="1" {...campo('porCaja')} />
+              </div>
+            </div>
+          ) : (
+            <>
+              <label className="pequeno tenue" htmlFor={id('c')}>{textos[0]}</label>
+              <input id={id('c')} {...num} {...campo('cantidad')} autoFocus />
+            </>
+          )}
           {modo === 'compra' && (
             <>
               <label className="pequeno tenue" htmlFor={id('t')}>Costo total de la compra</label>
@@ -206,6 +223,12 @@ function Formulario({ modo, insumo, onListo }) {
         </>
       )}
 
+      {porCajas && total > 0 && (
+        <p className="tenue pequeno">
+          Entran {ver(total)}
+          {costo > 0 && ` a ${dinero(costo / total)} cada una`}
+        </p>
+      )}
       {modo === 'compra' && c && total > 0 && (
         <p className="tenue pequeno">
           = {ver(total)} por {dinero(costo)}

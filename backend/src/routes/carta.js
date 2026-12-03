@@ -3,6 +3,7 @@ import { query, tx } from '../db.js';
 import { auth } from '../auth.js';
 import { httpError, avisar } from '../errores.js';
 import { precioCon, promosVigentes } from '../promos.js';
+import { DE_PRODUCTO } from './insumos.js';
 
 const router = Router();
 const soloAdmin = auth(['admin']);
@@ -20,6 +21,18 @@ const STOCK = `
     FROM recetas r JOIN insumos i ON i.id = r.insumo_id
     WHERE r.producto_id = p.id AND p.tipo = 'directo' LIMIT 1
   ) s ON true`;
+
+// Cubetazos, cajas y combos: preparados hechos solo de botellas o unidades enteras de otros productos.
+// contiene = "6 × Heineken"; alcanza = cuántos se pueden vender con el stock de hoy. NULL si lleva otros insumos.
+const PAQUETE = `
+  LEFT JOIN LATERAL (
+    SELECT string_agg(ROUND(r.cantidad / COALESCE(i.contenido, 1)) || ' × ' || i.nombre, ' + ' ORDER BY i.nombre) AS contiene,
+           GREATEST(MIN(FLOOR(i.stock_actual / r.cantidad)), 0) AS alcanza
+    FROM recetas r JOIN insumos i ON i.id = r.insumo_id
+    WHERE r.producto_id = p.id AND p.tipo = 'preparado'
+    HAVING bool_and(${DE_PRODUCTO} AND r.cantidad % COALESCE(i.contenido, 1) = 0)
+  ) q ON true`;
+const CATEGORIA_PAQUETES = 'Cubetazos y cajas';
 
 // El insumo de un producto directo (o undefined si es preparado)
 async function insumoDirecto(db, productoId) {
@@ -47,8 +60,8 @@ router.get('/', auth(), async (req, res) => {
     await query(
       `SELECT p.id, p.categoria_id, p.nombre, p.precio, p.activo, p.tipo,
               (extract(epoch FROM p.foto_actualizada) * 1000)::bigint AS foto_v
-              ${todos ? `${COSTO}, s.*` : ''}
-       FROM productos p ${todos ? STOCK : 'WHERE p.activo'} ORDER BY p.nombre`,
+              ${todos ? `${COSTO}, s.*, q.*` : ''}
+       FROM productos p ${todos ? STOCK + PAQUETE : 'WHERE p.activo'} ORDER BY p.nombre`,
     )
   ).rows;
   // Promo vigente: el precio especial y el nombre (la toma de pedido muestra el precio tachado)
@@ -137,6 +150,42 @@ router.post('/productos', soloAdmin, async (req, res) => {
   });
   avisar(req, 'carta:update');
   res.status(201).json(producto);
+});
+
+// POST /api/carta/productos/:id/paquete  { nombre, unidades, precio }
+// Crea un cubetazo o caja de un producto directo: se vende como uno y descuenta N del mismo stock.
+// Va en su propia categoría para que un happy hour o 2x1 de "Cervezas" no le aplique sin querer.
+router.post('/productos/:id/paquete', soloAdmin, async (req, res) => {
+  const nombre = req.body?.nombre?.trim();
+  const unidades = Number(req.body?.unidades);
+  const { precio } = req.body ?? {};
+  if (!nombre) throw httpError(400, 'Escribe el nombre');
+  if (!Number.isInteger(unidades) || unidades < 2) throw httpError(400, 'Debe traer al menos 2 unidades');
+  if (precio === undefined || precio === null || precio === '' || !precioValido(precio)) throw httpError(400, 'El precio no es válido');
+
+  const paquete = await tx(async (db) => {
+    const ins = await insumoDirecto(db, req.params.id);
+    if (!ins) throw httpError(400, 'Solo se arman con productos que se venden por botella o unidad');
+    await db.query(
+      `INSERT INTO categorias (nombre, orden)
+       SELECT $2, c.orden FROM productos p JOIN categorias c ON c.id = p.categoria_id WHERE p.id = $1
+       ON CONFLICT (nombre) DO NOTHING`,
+      [req.params.id, CATEGORIA_PAQUETES],
+    );
+    const { rows } = await db.query(
+      `INSERT INTO productos (categoria_id, nombre, precio, tipo)
+       SELECT id, $1, $2, 'preparado' FROM categorias WHERE nombre = $3 RETURNING *`,
+      [nombre, Number(precio), CATEGORIA_PAQUETES],
+    );
+    await db.query('INSERT INTO recetas (producto_id, insumo_id, cantidad) VALUES ($1, $2, $3)', [
+      rows[0].id,
+      ins.id,
+      unidades * (ins.contenido ?? 1),
+    ]);
+    return rows[0];
+  });
+  avisar(req, 'carta:update');
+  res.status(201).json(paquete);
 });
 
 // PATCH /api/carta/productos/:id  { nombre?, categoria_id?, precio?, activo?, contenido?, costo?, stock_minimo? }

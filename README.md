@@ -124,6 +124,10 @@ En **Reservas** (admin y cajera): nombre, teléfono, personas, fecha, hora, sal�
   botellas o unidades. Por dentro las botellas se guardan en ml (750, 700, 375…) para poder vender tragos
   de una botella abierta.
 - **Preparados** (Michelado, tragos): llevan receta con los insumos que gastan (pueden usar ml de una botella).
+- **Cubetazos y cajas**: en **Admin → Carta**, *+ Cubetazo o caja* en la cerveza (o botella): cuántas trae y el precio. Se
+  vende como un producto y descuenta esas unidades del mismo stock de la cerveza. Quedan en su propia categoría, así las
+  promos de "Cervezas" no les aplican. Para mezclar marcas, se edita y se agregan a la receta.
+- Las cervezas se compran por cajas: cajas × unidades por caja (Inventario → Registrar compra).
 - El stock solo cambia con movimientos: venta, anulación, compra (actualiza el costo promedio), merma y
   ajuste. Nada se borra; todo queda en el historial con usuario, fecha y motivo.
 
@@ -137,6 +141,7 @@ En **Reservas** (admin y cajera): nombre, teléfono, personas, fecha, hora, sal�
 | GET | /api/carta (`?todos=1` admin: con inactivos, stock y costos) | todos |
 | POST/PATCH | /api/carta/categorias, /api/carta/productos | admin |
 | GET/PUT | /api/carta/productos/:id/receta (solo preparados) | admin |
+| POST | /api/carta/productos/:id/paquete (cubetazo o caja) | admin |
 | PUT/DELETE | /api/carta/productos/:id/foto (GET sin sesión) | admin |
 | GET/POST/PATCH | /api/usuarios | admin |
 | GET/POST/PATCH | /api/insumos | admin |

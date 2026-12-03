@@ -118,7 +118,7 @@ export default function Carta() {
 
           <div className="lista">
             {categoria.productos.map((p) => (
-              <Producto key={p.id} producto={p} carta={carta} hacer={hacer} />
+              <Producto key={p.id} producto={p} carta={carta} hacer={hacer} onPaquete={setCategoriaId} />
             ))}
             {!categoria.productos.length && <p className="tenue">Esta categoría no tiene productos.</p>}
           </div>
@@ -224,7 +224,47 @@ function Margen({ precio, costo, directo }) {
 }
 
 
-function Producto({ producto, carta, hacer }) {
+// Cubetazo o caja de un producto: se vende como uno y descuenta N de su stock
+function NuevoPaquete({ producto, hacer, onCreado, onCancelar }) {
+  const [f, setF] = useState({ unidades: '6', precio: '', nombre: null }); // nombre null = el sugerido
+  const n = Number(f.unidades) || 0;
+  const nombre = f.nombre ?? `${producto.contenido || n >= 24 ? 'Caja' : 'Cubetazo'} x${n} ${producto.nombre}`;
+  const id = (k) => `paq-${k}-${producto.id}`;
+
+  async function crear(e) {
+    e.preventDefault();
+    const r = await hacer(() => api.post(`/carta/productos/${producto.id}/paquete`, { nombre, unidades: n, precio: f.precio }));
+    if (r) onCreado(r.data.categoria_id);
+  }
+
+  return (
+    <form className="tarjeta formulario" onSubmit={crear}>
+      <div className="negrita">Cubetazo o caja de {producto.nombre}</div>
+      <div className="fila">
+        <div className="crece">
+          <label className="pequeno tenue" htmlFor={id('u')}>{producto.contenido ? 'Botellas' : 'Unidades'} que trae</label>
+          <input id={id('u')} className="campo" type="number" min="2" step="1" inputMode="numeric" value={f.unidades} onChange={(e) => setF({ ...f, unidades: e.target.value })} autoFocus />
+        </div>
+        <div className="crece">
+          <label className="pequeno tenue" htmlFor={id('p')}>Precio de venta</label>
+          <input id={id('p')} className="campo" type="number" min="0" step="100" inputMode="numeric" value={f.precio} onChange={(e) => setF({ ...f, precio: e.target.value })} />
+        </div>
+      </div>
+      <label className="pequeno tenue" htmlFor={id('n')}>Nombre en la carta</label>
+      <input id={id('n')} className="campo" value={nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} />
+      <p className="tenue pequeno">
+        Por separado valen {dinero(n * producto.precio)}. Cada venta descuenta {n} del stock de {producto.nombre}.
+      </p>
+      <div className="fila">
+        <button className="boton principal chico" disabled={n < 2 || f.precio === '' || !nombre.trim()}>Crear</button>
+        <button type="button" className="enlace" onClick={onCancelar}>Cancelar</button>
+      </div>
+    </form>
+  );
+}
+
+function Producto({ producto, carta, hacer, onPaquete }) {
+  const [armando, setArmando] = useState(false);
   const [precio, setPrecio] = useState(String(producto.precio));
   const [editando, setEditando] = useState(false);
   const [datos, setDatos] = useState({ nombre: producto.nombre, categoria_id: producto.categoria_id });
@@ -382,6 +422,10 @@ function Producto({ producto, carta, hacer }) {
     );
   }
 
+  if (armando) {
+    return <NuevoPaquete producto={producto} hacer={hacer} onCreado={onPaquete} onCancelar={() => setArmando(false)} />;
+  }
+
   return (
     <div className={producto.activo ? 'producto' : 'producto inactivo'}>
       <label className="miniatura" title="Cambiar foto">
@@ -413,7 +457,17 @@ function Producto({ producto, carta, hacer }) {
             Stock {existencias(producto.stock_actual, producto.unidad, producto.contenido)}
           </div>
         )}
-        <Margen precio={producto.precio} costo={producto.costo} directo={directo} />
+        {producto.contiene && (
+          <div className={producto.alcanza ? 'pequeno ambar' : 'pequeno rojo'}>
+            {producto.contiene} · {producto.alcanza ? `alcanza para ${producto.alcanza}` : 'sin stock para armar uno'}
+          </div>
+        )}
+        <Margen precio={producto.precio} costo={producto.costo} directo={directo || Boolean(producto.contiene)} />
+        {directo && (
+          <button className="enlace izquierda pequeno" onClick={() => setArmando(true)} aria-label={`Crear cubetazo o caja de ${producto.nombre}`}>
+            + Cubetazo o caja
+          </button>
+        )}
       </div>
       <button className="boton borde chico" onClick={editar} aria-label={`Editar ${producto.nombre}`}>
         ✎

@@ -170,6 +170,7 @@ a.redondo { display: grid; place-items: center; }
 input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 input[type='number']::-webkit-inner-spin-button, input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .formulario .fila .campo { flex: 1; width: auto; }
+.formulario .fila > .crece > .campo { width: 100%; }
 .formulario .fila .campo.numero { flex: none; width: 80px; }
 .formulario .fila .campo.precio { flex: none; width: 110px; }
 /* Cuadre de caja: medio · esperado · contado · diferencia */
