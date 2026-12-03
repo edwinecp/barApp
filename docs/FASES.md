@@ -133,6 +133,12 @@ Cada punto es independiente; se pueden hacer en el orden que el bar necesite.
 ### 4.7 — Reservas
 - [x] Reservas por fecha, hora, número de personas y salón; la mesa aparece "reservada" en el mapa desde 30 min antes.
 
+### 4.7b — Propinas, base fija y liquidación de meseros
+- [x] Al cobrar es obligatorio indicar cuánto dieron de propina; el mesero ve las suyas de la noche en "Mis propinas".
+- [x] Base fija definida por el admin; al cerrar se elige si se deja en la caja. Totales en el cierre.
+- [x] Liquidación por noche: % de ventas o valor fijo, más propinas. Se anula con motivo.
+- [x] La cajera ve el inventario pero no lo modifica (tampoco el conteo de botellas).
+
 ### 4.8 — Factura electrónica DIAN (aplazada: Edwin la deja para más adelante)
 - [ ] Integrarse con un proveedor autorizado (API de facturación electrónica / documento equivalente POS). No construir la firma electrónica a mano.
 - [ ] Datos del cliente opcionales al cobrar (NIT/cédula, nombre, correo) y envío automático.

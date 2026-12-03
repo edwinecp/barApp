@@ -110,6 +110,16 @@ export default function Mesas() {
                 Reservas
               </button>
             )}
+            {puede('cajero') && (
+              <button className="enlace ambar" onClick={() => navigate('/admin/inventario')}>
+                Inventario
+              </button>
+            )}
+            {puede('mesero') && (
+              <button className="enlace ambar" onClick={() => navigate('/mis-propinas')}>
+                Mis propinas
+              </button>
+            )}
             {puede('admin') && (
               <button className="enlace ambar" onClick={() => navigate('/admin')}>
                 Admin

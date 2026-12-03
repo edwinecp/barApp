@@ -33,6 +33,11 @@ export function existencias(stock, unidad, contenido) {
 export const costoPor = (costoUnidadValor, unidad, contenido) =>
   contenido ? `${dinero(costoUnidadValor * contenido)} / bot.` : costoUnidad(costoUnidadValor, unidad);
 
+// La noche va hasta las 6 a. m.: a la 1 a. m. "hoy" sigue siendo la noche anterior
+export const nocheDe = (ms) => new Date(ms - 6 * 3600000).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+export const sumarDias = (fecha, d) => new Date(new Date(`${fecha}T12:00:00-05:00`).getTime() + d * 86400000).toISOString().slice(0, 10);
+export const fechaCorta = (f) => new Date(`${f}T12:00:00-05:00`).toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' });
+
 export const METODOS = [
   ['efectivo', 'Efectivo'],
   ['tarjeta', 'Tarjeta'],

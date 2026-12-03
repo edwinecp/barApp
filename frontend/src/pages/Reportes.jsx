@@ -2,14 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { puede } from '../sesion.js';
-import { dinero, existencias, nombreMetodo } from '../formato.js';
+import { dinero, existencias, fechaCorta, nocheDe, nombreMetodo, sumarDias } from '../formato.js';
 
-// La noche de hoy empieza a las 6 p. m. y termina a las 6 a. m.: a la 1 a. m. "hoy" sigue siendo la noche anterior
 const TIPO_DESCUENTO = { descuento: 'Descuentos a cuentas', cortesia: 'Cortesías', promo: 'Promociones y 2x1' };
 
-const nocheDe = (ms) => new Date(ms - 6 * 3600000).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
-const sumarDias = (fecha, d) => new Date(new Date(`${fecha}T12:00:00-05:00`).getTime() + d * 86400000).toISOString().slice(0, 10);
-const fechaCorta = (f) => new Date(`${f}T12:00:00-05:00`).toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' });
 
 function rango(periodo) {
   const hoy = nocheDe(Date.now());

@@ -1,0 +1,79 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import api, { mensajeError } from '../api.js';
+import { FormaDePago } from './Liquidacion.jsx';
+
+export default function Ajustes() {
+  const [f, setF] = useState(null);
+  const [mensaje, setMensaje] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    api.get('/configuracion').then(
+      ({ data }) => setF({ ...data, base_fija: data.base_fija ?? '' }),
+      (e) => setError(mensajeError(e)),
+    );
+  }, []);
+
+  function cambiar(cambios) {
+    setF({ ...f, ...cambios });
+    setMensaje('');
+  }
+
+  async function guardar(e) {
+    e.preventDefault();
+    try {
+      await api.put('/configuracion', f);
+      setMensaje('Guardado');
+      setError('');
+    } catch (err) {
+      setError(mensajeError(err));
+    }
+  }
+
+  return (
+    <main className="pantalla">
+      <header className="encabezado">
+        <Link to="/admin" className="redondo" aria-label="Volver al menú de admin">‹</Link>
+        <h1 className="titulo">Ajustes</h1>
+      </header>
+
+      {f && (
+        <form className="formulario" onSubmit={guardar}>
+          <section className="tarjeta">
+            <div className="negrita grande-texto">Base fija de caja</div>
+            <p className="tenue pequeno">
+              La caja se abre siempre con este valor y, al cerrar, se puede elegir si se deja en la caja o se entrega todo. Déjalo
+              vacío si la base cambia cada noche.
+            </p>
+            <label className="oculto" htmlFor="base-fija">Base fija</label>
+            <input
+              id="base-fija"
+              className="campo"
+              type="number"
+              min="1"
+              step="any"
+              inputMode="numeric"
+              placeholder="Sin base fija"
+              value={f.base_fija}
+              onChange={(e) => cambiar({ base_fija: e.target.value })}
+            />
+          </section>
+          <section className="tarjeta">
+            <div className="negrita grande-texto">Pago de los meseros</div>
+            <p className="tenue pequeno">Cómo se liquida cada noche. Las propinas de cada mesero se suman siempre. Se puede cambiar por mesero al liquidar.</p>
+            <FormaDePago
+              id="ajustes"
+              tipo={f.liquidacion_tipo}
+              valor={f.liquidacion_valor}
+              onCambio={(tipo, valor) => cambiar({ liquidacion_tipo: tipo, liquidacion_valor: valor })}
+            />
+          </section>
+          <button className="boton principal ancho">Guardar</button>
+        </form>
+      )}
+      {error && <p className="error" role="alert">{error}</p>}
+      {mensaje && <p className="verde negrita" role="status">{mensaje}</p>}
+    </main>
+  );
+}

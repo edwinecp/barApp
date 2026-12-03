@@ -17,6 +17,9 @@ import Promociones from './pages/Promociones.jsx';
 import Menu from './pages/Menu.jsx';
 import CodigosQR from './pages/CodigosQR.jsx';
 import Reservas from './pages/Reservas.jsx';
+import MisPropinas from './pages/MisPropinas.jsx';
+import Liquidacion from './pages/Liquidacion.jsx';
+import Ajustes from './pages/Ajustes.jsx';
 
 function Protegida({ roles, children }) {
   const usuario = getUsuario();
@@ -148,6 +151,30 @@ export default function App() {
         element={
           <Protegida roles={['admin', 'cajero']}>
             <Reservas />
+          </Protegida>
+        }
+      />
+      <Route
+        path="/mis-propinas"
+        element={
+          <Protegida roles={['admin', 'cajero', 'mesero']}>
+            <MisPropinas />
+          </Protegida>
+        }
+      />
+      <Route
+        path="/admin/liquidacion"
+        element={
+          <Protegida roles={['admin']}>
+            <Liquidacion />
+          </Protegida>
+        }
+      />
+      <Route
+        path="/admin/ajustes"
+        element={
+          <Protegida roles={['admin']}>
+            <Ajustes />
           </Protegida>
         }
       />

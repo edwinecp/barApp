@@ -346,7 +346,11 @@ router.post('/:id/trasladar', atienden, async (req, res) => {
 // La suma de los pagos debe ser igual al total de la cuenta + la propina
 router.post('/:id/pagar', cobran, async (req, res) => {
   const pagos = Array.isArray(req.body?.pagos) ? req.body.pagos : [];
-  const propina = Math.max(0, Math.round(Number(req.body?.propina) || 0));
+  // La propina es lo que de verdad dio el cliente: hay que decirla siempre, aunque sea 0
+  const propina = Math.round(Number(req.body?.propina ?? NaN));
+  if (req.body?.propina === '' || !Number.isFinite(propina) || propina < 0) {
+    throw httpError(400, 'Indica cuánto dieron de propina (0 si no dieron)');
+  }
   if (pagos.some((p) => !METODOS.includes(p.metodo) || !(Number(p.monto) > 0))) {
     throw httpError(400, 'Revisa los medios de pago y los valores');
   }

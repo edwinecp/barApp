@@ -9,7 +9,7 @@ export default function Cobro() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [cuenta, setCuenta] = useState(null);
-  const [conPropina, setConPropina] = useState(true);
+  const [propinaDada, setPropinaDada] = useState(''); // lo que de verdad dio el cliente; vacío = falta decirlo
   const [pagos, setPagos] = useState([{ metodo: 'efectivo', monto: '' }]);
   const [recibido, setRecibido] = useState('');
   const [error, setError] = useState('');
@@ -30,12 +30,18 @@ export default function Cobro() {
   }, [cargar]);
 
   const subtotal = cuenta?.total ?? 0; // ya con descuentos y cortesías
-  const propina = conPropina ? Math.round((subtotal * 0.1) / 100) * 100 : 0; // 10 % redondeado a $100
+  const sugerida = Math.round((subtotal * 0.1) / 100) * 100; // 10 % redondeado a $100
+  const propina = Math.max(0, Math.round(Number(propinaDada) || 0));
   const totalPagar = subtotal + propina;
   const suma = pagos.reduce((s, p) => s + (Number(p.monto) || 0), 0);
   const pendiente = totalPagar - suma;
   const efectivo = pagos.filter((p) => p.metodo === 'efectivo').reduce((s, p) => s + (Number(p.monto) || 0), 0);
   const cambio = Number(recibido) - efectivo;
+
+  // Si cambia lo consumido (descuento, cortesía, anulación), hay que volver a decir la propina
+  useEffect(() => {
+    setPropinaDada('');
+  }, [subtotal]);
 
   // Con un solo medio de pago, el valor se llena solo con el total
   useEffect(() => {
@@ -153,7 +159,7 @@ export default function Cobro() {
         </div>
       </header>
 
-      <button className="boton borde chico izquierda" onClick={() => imprimir(precuenta(cuenta, propina))}>
+      <button className="boton borde chico izquierda" onClick={() => imprimir(precuenta(cuenta))}>
         🖨 Imprimir precuenta
       </button>
 
@@ -275,13 +281,33 @@ export default function Cobro() {
           <span>Subtotal</span>
           <span>{dinero(subtotal)}</span>
         </div>
-        <label className="fila-precio tenue">
-          <span>
-            <input type="checkbox" checked={conPropina} onChange={(e) => setConPropina(e.target.checked)} /> Propina
-            sugerida 10 %
-          </span>
-          <span>{dinero(propina)}</span>
-        </label>
+        {!cerrada && (
+          <>
+            <div className="fila-precio">
+              <label htmlFor="propina" className="negrita">¿Cuánto dieron de propina?</label>
+              <input
+                id="propina"
+                className="campo monto"
+                type="number"
+                inputMode="numeric"
+                min="0"
+                placeholder="$"
+                value={propinaDada}
+                onChange={(e) => setPropinaDada(e.target.value)}
+              />
+            </div>
+            <div className="fila">
+              {sugerida > 0 && (
+                <button className={propinaDada === String(sugerida) ? 'chip activo' : 'chip'} onClick={() => setPropinaDada(String(sugerida))}>
+                  10 % · {dinero(sugerida)}
+                </button>
+              )}
+              <button className={propinaDada === '0' ? 'chip activo' : 'chip'} onClick={() => setPropinaDada('0')}>
+                Sin propina
+              </button>
+            </div>
+          </>
+        )}
         <div className="fila-precio total">
           <span>Total</span>
           <span>{dinero(totalPagar)}</span>
@@ -358,8 +384,8 @@ export default function Cobro() {
           </section>
 
           <div className="pie">
-            <button className="boton principal ancho" onClick={confirmar} disabled={pendiente !== 0 || cobrando || !items.length}>
-              {cobrando ? 'Cobrando…' : 'Confirmar pago y liberar mesa'}
+            <button className="boton principal ancho" onClick={confirmar} disabled={propinaDada === '' || pendiente !== 0 || cobrando || !items.length}>
+              {cobrando ? 'Cobrando…' : propinaDada === '' ? 'Falta indicar la propina' : 'Confirmar pago y liberar mesa'}
             </button>
           </div>
         </>

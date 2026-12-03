@@ -38,3 +38,8 @@ export async function tx(fn) {
 // Zona horaria del bar. El pooler de Supabase no deja fijarla en la sesión (queda en UTC),
 // así que las consultas por fecha convierten: (creado_en AT TIME ZONE ZONA)::date
 export const ZONA = 'America/Bogota';
+
+// La "noche" de un momento es el día en que empezó, contando hasta las 6 a. m.:
+// un turno abierto a la 1 a. m. pertenece a la noche anterior.
+export const nocheDe = (fecha) => `((${fecha} AT TIME ZONE '${ZONA}') - interval '6 hours')::date`;
+export const NOCHE = nocheDe('t.abierto_en'); // la de un turno (alias t)

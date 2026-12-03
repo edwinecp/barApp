@@ -1,19 +1,15 @@
 import { Router } from 'express';
-import { query, ZONA } from '../db.js';
+import { NOCHE, query, ZONA } from '../db.js';
 import { auth } from '../auth.js';
 import { httpError } from '../errores.js';
 
 const router = Router();
 
-// La "noche" de un turno es el día en que empezó, contando hasta las 6 a. m.:
-// un turno abierto a la 1 a. m. pertenece a la noche anterior.
-const NOCHE = `((t.abierto_en AT TIME ZONE $3) - interval '6 hours')::date`;
-
 // Turnos del período (el cajero solo ve los suyos) y lo vendido en ellos: ítems no anulados de cuentas pagadas
 const BASE = `
   WITH t AS (
     SELECT t.*, ${NOCHE} AS noche FROM turnos t
-    WHERE ${NOCHE} BETWEEN $1::date AND $2::date AND ($4::int IS NULL OR t.cajero_id = $4)
+    WHERE ${NOCHE} BETWEEN $1::date AND $2::date AND ($3::int IS NULL OR t.cajero_id = $3)
   ),
   v AS (
     SELECT pi.*, c.turno_id, c.salon_id, c.mesero_id
@@ -36,7 +32,7 @@ const CONSULTAS = {
     ORDER BY t.abierto_en DESC`,
 
   por_hora: `
-    SELECT extract(hour FROM v.creado_en AT TIME ZONE $3)::int AS hora, SUM(v.cantidad * v.precio_unit) AS ventas
+    SELECT extract(hour FROM v.creado_en AT TIME ZONE '${ZONA}')::int AS hora, SUM(v.cantidad * v.precio_unit) AS ventas
     FROM v GROUP BY 1`,
 
   por_salon: `
@@ -113,7 +109,7 @@ router.get('/', auth(['admin', 'cajero']), async (req, res) => {
   if (!fecha.test(desde ?? '') || !fecha.test(hasta ?? '')) throw httpError(400, 'Elige el rango de fechas');
   if (desde > hasta) throw httpError(400, 'La fecha inicial es posterior a la final');
 
-  const params = [desde, hasta, ZONA, req.user.rol === 'cajero' ? req.user.id : null];
+  const params = [desde, hasta, req.user.rol === 'cajero' ? req.user.id : null];
   const nombres = Object.keys(CONSULTAS);
   const resultados = await Promise.all(nombres.map((n) => query(`${BASE} ${CONSULTAS[n]}`, params)));
   res.json(Object.fromEntries(nombres.map((n, i) => [n, resultados[i].rows])));

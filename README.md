@@ -94,18 +94,24 @@ cd frontend && npm test    # tickets de impresión
 
 ## Una noche
 
-1. La cajera (2222) entra a **Caja** y abre el turno con la base de efectivo. Sin caja abierta no se abren mesas.
+1. La cajera (2222) entra a **Caja** y abre el turno. Si hay base fija (**Admin → Ajustes**) abre siempre con esa; si no,
+   la escribe. Sin caja abierta no se abren mesas.
 2. El mesero (3333) toca una mesa, agrega productos y **Enviar a barra**: se descuenta el inventario.
 3. La barra (4444) ve el pedido al instante y lo marca **Listo**.
 4. El mesero toca **Pedir cuenta** (🖨 imprime la precuenta); la cajera cobra: efectivo, tarjeta, Nequi,
-   Daviplata, transferencia o mixto. Puede dar **cortesías** (🎁) y **descuentos** con motivo, y **dividir**
+   Daviplata, transferencia o mixto. Antes de cerrar la mesa debe escribir **cuánto dieron de propina** (10 %, otro valor
+   o sin propina); el mesero la ve al instante en **Mis propinas**. Puede dar **cortesías** (🎁) y **descuentos** con motivo, y **dividir**
    la cuenta en partes iguales o pasar productos a una cuenta aparte. La barra imprime comandas (🖨).
 5. Al final, **Caja → Cerrar caja**: cuenta el efectivo y lo recibido por cada medio; la app muestra
-   la diferencia contra lo esperado y lo guarda.
-6. Después, **Contar botellas**: botellas cerradas + ml de la abierta. La diferencia queda en botellas,
+   la diferencia contra lo esperado, el total y cuánto se entrega según se deje o no la base fija en la caja.
+6. Después, el admin **cuenta las botellas** (Caja → Contar botellas; la cajera ve el inventario pero no lo cambia): botellas cerradas + ml de la abierta. La diferencia queda en botellas,
    en pesos y en tragos, y el inventario se corrige a lo contado.
 7. **Admin → Reportes** (la cajera, desde Caja): ventas por noche, hora, salón y medio de pago; productos
    y márgenes; meseros y propinas; diferencias de caja e inventario; anulaciones. Cada sección baja a CSV.
+
+8. **Admin → Liquidar meseros**, con la caja ya cerrada: a cada uno un % de sus ventas o un valor fijo, más sus propinas.
+   La forma de pago de siempre se pone en **Admin → Ajustes** y se puede cambiar por mesero. Si hubo un error se anula con
+   motivo y se vuelve a liquidar. Las ventas son las de las cuentas que abrió el mesero, con descuentos y sin propinas.
 
 ## Reservas
 
@@ -135,7 +141,7 @@ En **Reservas** (admin y cajera): nombre, teléfono, personas, fecha, hora, sal�
 | GET/POST/PATCH | /api/usuarios | admin |
 | GET/POST/PATCH | /api/insumos | admin |
 | GET | /api/inventario, /api/inventario/alertas | admin, cajero |
-| POST | /api/inventario/conteo | admin, cajero |
+| POST | /api/inventario/conteo | admin |
 | GET | /api/inventario/movimientos | admin, cajero |
 | POST | /api/inventario/movimientos | admin |
 | GET | /api/reportes?desde=&hasta= (el cajero ve solo sus turnos) | admin, cajero |
@@ -143,6 +149,9 @@ En **Reservas** (admin y cajera): nombre, teléfono, personas, fecha, hora, sal�
 | GET | /api/publico/carta?mesa= (menú QR, sin sesión) | todos |
 | GET | /api/reservas?desde=&hasta= | todos |
 | POST/PATCH | /api/reservas | admin, cajero |
+| GET/PUT | /api/configuracion (PUT solo admin) | admin, cajero |
+| GET/POST | /api/liquidaciones?noche=, /api/liquidaciones/:id/anular | admin |
+| GET | /api/turnos/mis-propinas | admin, cajero, mesero |
 | GET | /api/turnos/actual | todos |
 | POST | /api/turnos/abrir, /api/turnos/actual/cerrar | admin, cajero |
 | GET | /api/turnos/actual/resumen | admin, cajero |

@@ -1,7 +1,9 @@
 import { Router } from 'express';
-import { query, tx } from '../db.js';
+import { NOCHE, nocheDe, query, tx } from '../db.js';
 import { auth } from '../auth.js';
 import { httpError, avisar } from '../errores.js';
+import { baseQueSeQueda } from '../liquidacion.js';
+import { leerConfiguracion } from './configuracion.js';
 
 const router = Router();
 const caja = auth(['admin', 'cajero']);
@@ -44,10 +46,30 @@ router.get('/actual', auth(), async (req, res) => {
   res.json((await query(ACTUAL)).rows[0] ?? null);
 });
 
+// GET /api/turnos/mis-propinas → lo que lleva de propina quien consulta: la noche del turno abierto, o la de hoy
+router.get('/mis-propinas', auth(['admin', 'cajero', 'mesero']), async (req, res) => {
+  const { rows } = await query(
+    `SELECT c.id, COALESCE('Mesa ' || m.nombre, c.nombre_cliente) AS destino, c.cerrada_en,
+            SUM(p.monto - p.propina) AS consumo, SUM(p.propina) AS propina
+     FROM turnos t
+     JOIN cuentas c ON c.turno_id = t.id
+     JOIN pagos p ON p.cuenta_id = c.id
+     LEFT JOIN mesas m ON m.id = c.mesa_id
+     WHERE c.mesero_id = $1
+       AND ${NOCHE} = COALESCE((SELECT ${NOCHE} FROM turnos t WHERE t.cerrado_en IS NULL), ${nocheDe('now()')})
+     GROUP BY c.id, m.nombre ORDER BY c.cerrada_en DESC`,
+    [req.user.id],
+  );
+  res.json({ total: rows.reduce((s, c) => s + c.propina, 0), cuentas: rows });
+});
+
 // POST /api/turnos/abrir  { base_inicial }
+// Con base fija configurada, la cajera siempre abre con esa; el admin puede abrir con otra.
 router.post('/abrir', caja, async (req, res) => {
-  const base = Number(req.body?.base_inicial);
-  if (req.body?.base_inicial === '' || !Number.isFinite(base) || base < 0) {
+  const { base_fija } = await leerConfiguracion();
+  const valor = base_fija !== null && req.user.rol !== 'admin' ? base_fija : req.body?.base_inicial;
+  const base = Number(valor ?? NaN);
+  if (valor === '' || !Number.isFinite(base) || base < 0) {
     throw httpError(400, 'Escribe la base de caja (puede ser 0)');
   }
   await query('INSERT INTO turnos (cajero_id, base_inicial) VALUES ($1, $2)', [req.user.id, base]).catch((e) => {
@@ -65,7 +87,8 @@ router.get('/actual/resumen', caja, async (req, res) => {
   res.json(await resumen({ query }, turno));
 });
 
-// POST /api/turnos/actual/cerrar  { efectivo_contado, contados: { tarjeta, nequi, daviplata, transferencia }, notas }
+// POST /api/turnos/actual/cerrar  { efectivo_contado, contados: { tarjeta, nequi, daviplata, transferencia }, notas, dejar_base }
+// dejar_base: la base fija se queda en la caja para la próxima noche; si no, se entrega todo el efectivo.
 router.post('/actual/cerrar', caja, async (req, res) => {
   const contados = { ...(req.body?.contados ?? {}), efectivo: req.body?.efectivo_contado };
   for (const m of METODOS) {
@@ -93,11 +116,15 @@ router.post('/actual/cerrar', caja, async (req, res) => {
       m.contado = Number(contados[m.metodo]);
       m.diferencia = m.contado - m.esperado;
     }
+    const { base_fija } = await leerConfiguracion(db);
+    const baseDejada = req.body?.dejar_base === true ? baseQueSeQueda(Number(contados.efectivo), base_fija) : 0;
     await db.query(
-      'UPDATE turnos SET cerrado_en = now(), cerrado_por = $2, efectivo_contado = $3, notas = $4 WHERE id = $1',
-      [turno.id, req.user.id, Number(contados.efectivo), req.body?.notas?.trim() || null],
+      `UPDATE turnos SET cerrado_en = now(), cerrado_por = $2, efectivo_contado = $3, notas = $4, base_dejada = $5
+       WHERE id = $1`,
+      [turno.id, req.user.id, Number(contados.efectivo), req.body?.notas?.trim() || null, baseDejada],
     );
-    return { ...r, diferencia: r.metodos.reduce((s, m) => s + m.diferencia, 0) };
+    const suma = (campo) => r.metodos.reduce((s, m) => s + m[campo], 0);
+    return { ...r, esperado: suma('esperado'), contado: suma('contado'), diferencia: suma('diferencia'), base_dejada: baseDejada };
   });
   avisar(req, 'turno:update', 'mesas:update');
   res.json(cierre);

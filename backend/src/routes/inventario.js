@@ -75,10 +75,11 @@ router.post('/movimientos', auth(['admin']), async (req, res) => {
   res.status(201).json(movimiento);
 });
 
-// POST /api/inventario/conteo  { turno_id, items: [{ insumo_id, fisico }] }
+// POST /api/inventario/conteo  { turno_id?, items: [{ insumo_id, fisico }] }
+// Solo admin, porque corrige el stock. Sin turno_id queda en el último turno (lo pudo cerrar la cajera).
 // Conteo físico (al cierre): guarda teórico vs físico y ajusta el stock a lo contado.
 // Si hay faltante, eso es licor que salió sin venderse: queda en pesos para los reportes.
-router.post('/conteo', auth(['admin', 'cajero']), async (req, res) => {
+router.post('/conteo', auth(['admin']), async (req, res) => {
   const items = Array.isArray(req.body?.items) ? req.body.items : [];
   if (!items.length) throw httpError(400, 'Cuenta al menos un producto');
   if (items.some((it) => !(Number(it.fisico) >= 0) || it.fisico === '' || it.fisico === null)) {
@@ -89,7 +90,9 @@ router.post('/conteo', auth(['admin', 'cajero']), async (req, res) => {
   }
 
   const resultado = await tx(async (db) => {
-    const turno = (await db.query('SELECT id FROM turnos WHERE id = $1', [req.body?.turno_id])).rows[0];
+    const turno = (
+      await db.query('SELECT id FROM turnos WHERE $1::int IS NULL OR id = $1 ORDER BY abierto_en DESC LIMIT 1', [req.body?.turno_id ?? null])
+    ).rows[0];
     if (!turno) throw httpError(400, 'Turno no encontrado');
     const filas = [];
     for (const it of items) {

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { useEvento } from '../tiempoReal.js';
 import { dinero, nombreMetodo } from '../formato.js';
+import { puede } from '../sesion.js';
 import Conteo from './Conteo.jsx';
 
 const hora = (f) => new Date(f).toLocaleString('es-CO', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
@@ -11,12 +12,14 @@ export default function Turno() {
   const [resumen, setResumen] = useState(undefined); // undefined = cargando, null = caja cerrada
   const [cierre, setCierre] = useState(null); // resultado del último cierre
   const [contando, setContando] = useState(false); // conteo de botellas después de cerrar
+  const [baseFija, setBaseFija] = useState(null); // la pone el admin en Ajustes; null = no hay
   const [error, setError] = useState('');
   const navigate = useNavigate();
 
   const cargar = useCallback(async () => {
     try {
-      const actual = (await api.get('/turnos/actual')).data;
+      const [{ data: actual }, { data: config }] = await Promise.all([api.get('/turnos/actual'), api.get('/configuracion')]);
+      setBaseFija(config.base_fija);
       setResumen(actual ? (await api.get('/turnos/actual/resumen')).data : null);
       setError('');
     } catch (e) {
@@ -50,15 +53,23 @@ export default function Turno() {
       {cierre && !contando && (
         <ResultadoCierre cierre={cierre} onListo={() => setCierre(null)} onContar={() => setContando(true)} />
       )}
-      {cierre && contando && <Conteo turnoId={cierre.id} onListo={() => { setContando(false); setCierre(null); }} />}
-      {!cierre && resumen === null && <Abrir onAbierto={cargar} />}
-      {!cierre && resumen && <Abierto resumen={resumen} onCerrado={(c) => { setCierre(c); cargar(); }} />}
+      {contando && <Conteo turnoId={cierre?.id} onListo={() => { setContando(false); setCierre(null); }} />}
+      {!cierre && !contando && resumen === null && (
+        <>
+          <Abrir key={baseFija} baseFija={baseFija} onAbierto={cargar} />
+          {puede('admin') && (
+            <button className="boton borde ancho" onClick={() => setContando(true)}>Contar botellas del último turno</button>
+          )}
+        </>
+      )}
+      {!cierre && !contando && resumen && <Abierto resumen={resumen} baseFija={baseFija} onCerrado={(c) => { setCierre(c); cargar(); }} />}
     </main>
   );
 }
 
-function Abrir({ onAbierto }) {
-  const [base, setBase] = useState('');
+function Abrir({ baseFija, onAbierto }) {
+  const [base, setBase] = useState(String(baseFija ?? ''));
+  const fija = baseFija !== null && !puede('admin'); // con base fija, solo el admin puede abrir con otra
   const [error, setError] = useState('');
 
   async function abrir(e) {
@@ -75,15 +86,28 @@ function Abrir({ onAbierto }) {
     <form className="tarjeta formulario" onSubmit={abrir}>
       <div className="negrita grande-texto">Abrir caja</div>
       <p className="tenue pequeno">Mientras la caja esté cerrada no se pueden abrir mesas.</p>
-      <label className="pequeno tenue" htmlFor="base">Base en efectivo (lo que hay en la caja para dar cambio)</label>
-      <input id="base" className="campo" type="number" min="0" step="1000" inputMode="numeric" value={base} onChange={(e) => setBase(e.target.value)} autoFocus />
+      {fija ? (
+        <div className="fila-precio">
+          <span>Base fija en efectivo <span className="tenue pequeno">la define el administrador</span></span>
+          <span className="cifra">{dinero(baseFija)}</span>
+        </div>
+      ) : (
+        <>
+          <label className="pequeno tenue" htmlFor="base">Base en efectivo (lo que hay en la caja para dar cambio)</label>
+          <input id="base" className="campo" type="number" min="0" step="1000" inputMode="numeric" value={base} onChange={(e) => setBase(e.target.value)} autoFocus />
+        </>
+      )}
       {error && <p className="error" role="alert">{error}</p>}
       <button className="boton principal" disabled={base === ''}>Abrir caja con {dinero(base)}</button>
     </form>
   );
 }
 
-function Abierto({ resumen, onCerrado }) {
+const claseDif = (dif) => (dif == null ? 'tenue' : dif < 0 ? 'rojo negrita' : dif > 0 ? 'ambar negrita' : 'verde negrita');
+const textoDif = (dif) => (dif == null ? '—' : dif === 0 ? 'Cuadra' : `${dif > 0 ? '+' : ''}${dinero(dif)}`);
+
+function Abierto({ resumen, baseFija, onCerrado }) {
+  const [dejarBase, setDejarBase] = useState(true);
   const [contados, setContados] = useState({});
   const [notas, setNotas] = useState('');
   const [error, setError] = useState('');
@@ -92,6 +116,10 @@ function Abierto({ resumen, onCerrado }) {
   // Solo se piden los medios que se usaron (y el efectivo siempre); los demás se cuentan en 0
   const visibles = resumen.metodos.filter((m) => m.metodo === 'efectivo' || m.esperado > 0);
   const listo = visibles.every((m) => contados[m.metodo] !== undefined && contados[m.metodo] !== '');
+  const totalEsperado = visibles.reduce((s, m) => s + m.esperado, 0);
+  const totalContado = visibles.reduce((s, m) => s + (Number(contados[m.metodo]) || 0), 0);
+  const enEfectivo = Number(contados.efectivo) || 0;
+  const baseQueda = baseFija !== null && dejarBase ? Math.min(enEfectivo, baseFija) : 0; // igual que el servidor
 
   async function cerrar(e) {
     e.preventDefault();
@@ -102,6 +130,7 @@ function Abierto({ resumen, onCerrado }) {
         efectivo_contado: valor('efectivo'),
         contados: { tarjeta: valor('tarjeta'), nequi: valor('nequi'), daviplata: valor('daviplata'), transferencia: valor('transferencia') },
         notas,
+        dejar_base: baseFija !== null && dejarBase,
       });
       onCerrado(data);
     } catch (err) {
@@ -131,6 +160,11 @@ function Abierto({ resumen, onCerrado }) {
           <span className="tenue">Base inicial</span>
           <span>{dinero(resumen.base_inicial)}</span>
         </div>
+        <div className="fila-precio total">
+          <span>Total en caja</span>
+          <span>{dinero(totalEsperado)}</span>
+        </div>
+        <p className="tenue pequeno">Ventas + propinas + base, en todos los medios de pago.</p>
       </section>
 
       <form className="tarjeta formulario" onSubmit={cerrar}>
@@ -159,12 +193,23 @@ function Abierto({ resumen, onCerrado }) {
                 value={contado ?? ''}
                 onChange={(e) => setContados({ ...contados, [m.metodo]: e.target.value })}
               />
-              <span className={dif == null ? 'tenue' : dif < 0 ? 'rojo negrita' : dif > 0 ? 'ambar negrita' : 'verde negrita'}>
-                {dif == null ? '—' : dif === 0 ? 'Cuadra' : `${dif > 0 ? '+' : ''}${dinero(dif)}`}
-              </span>
+              <span className={claseDif(dif)}>{textoDif(dif)}</span>
             </div>
           );
         })}
+        <div className="cuadre suma negrita">
+          <span>Total</span>
+          <span>{dinero(totalEsperado)}</span>
+          <span>{dinero(totalContado)}</span>
+          <span className={claseDif(listo ? totalContado - totalEsperado : null)}>{textoDif(listo ? totalContado - totalEsperado : null)}</span>
+        </div>
+        {baseFija !== null && (
+          <label className="opcion">
+            <input type="checkbox" checked={dejarBase} onChange={(e) => setDejarBase(e.target.checked)} />
+            <span>Dejar la base fija de {dinero(baseFija)} en la caja para la próxima noche</span>
+          </label>
+        )}
+        {listo && <Entrega contado={totalContado} efectivo={enEfectivo} base={baseQueda} baseFija={dejarBase ? baseFija : null} />}
         <label className="pequeno tenue" htmlFor="notas">Notas (opcional)</label>
         <input id="notas" className="campo" value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Ej. faltante por cambio mal dado" />
         {resumen.abiertas > 0 && (
@@ -179,6 +224,29 @@ function Abierto({ resumen, onCerrado }) {
   );
 }
 
+// Lo que se entrega al cerrar: todo lo contado menos la base que se queda en la caja
+function Entrega({ contado, efectivo, base, baseFija }) {
+  return (
+    <>
+      {base > 0 && (
+        <div className="fila-precio pequeno">
+          <span className="tenue">Se queda de base</span>
+          <span>−{dinero(base)}</span>
+        </div>
+      )}
+      {baseFija > base && <p className="rojo pequeno">Faltan {dinero(baseFija - base)} en efectivo para completar la base fija.</p>}
+      <div className="fila-precio total">
+        <span>Total a entregar</span>
+        <span>{dinero(contado - base)}</span>
+      </div>
+      <div className="fila-precio pequeno">
+        <span className="tenue">De eso, en efectivo</span>
+        <span>{dinero(efectivo - base)}</span>
+      </div>
+    </>
+  );
+}
+
 function ResultadoCierre({ cierre, onListo, onContar }) {
   const usados = cierre.metodos.filter((m) => m.metodo === 'efectivo' || m.esperado > 0 || m.contado > 0);
   return (
@@ -188,22 +256,32 @@ function ResultadoCierre({ cierre, onListo, onContar }) {
         <span className="tenue">Ventas</span>
         <span className="cifra">{dinero(cierre.ventas)}</span>
       </div>
+      <div className="fila-precio pequeno">
+        <span className="tenue">Propinas</span>
+        <span>{dinero(cierre.propinas)}</span>
+      </div>
       {usados.map((m) => (
         <div key={m.metodo} className="fila-precio pequeno">
           <span>
             {nombreMetodo[m.metodo]} <span className="tenue">esperado {dinero(m.esperado)} · contado {dinero(m.contado)}</span>
           </span>
-          <span className={m.diferencia < 0 ? 'rojo negrita' : m.diferencia > 0 ? 'ambar negrita' : 'verde negrita'}>
-            {m.diferencia === 0 ? 'Cuadra' : `${m.diferencia > 0 ? '+' : ''}${dinero(m.diferencia)}`}
-          </span>
+          <span className={claseDif(m.diferencia)}>{textoDif(m.diferencia)}</span>
         </div>
       ))}
       <div className="fila-precio total">
         <span>{cierre.diferencia < 0 ? 'Faltante' : cierre.diferencia > 0 ? 'Sobrante' : 'Cuadre'}</span>
         <span className={cierre.diferencia < 0 ? 'rojo' : ''}>{cierre.diferencia === 0 ? 'Perfecto' : dinero(Math.abs(cierre.diferencia))}</span>
       </div>
-      <button className="boton principal ancho" onClick={onContar}>Contar botellas</button>
-      <button className="boton borde ancho" onClick={onListo}>Terminar sin contar</button>
+      <hr />
+      <Entrega contado={cierre.contado} efectivo={cierre.metodos.find((m) => m.metodo === 'efectivo').contado} base={cierre.base_dejada} />
+      {puede('admin') ? (
+        <>
+          <button className="boton principal ancho" onClick={onContar}>Contar botellas</button>
+          <button className="boton borde ancho" onClick={onListo}>Terminar sin contar</button>
+        </>
+      ) : (
+        <button className="boton principal ancho" onClick={onListo}>Terminar</button>
+      )}
     </section>
   );
 }
