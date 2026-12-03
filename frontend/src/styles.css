@@ -26,6 +26,9 @@ hr { border: 0; border-top: 1px solid #2e2823; margin: 6px 0; }
 
 /* ---------- Estructura ---------- */
 .pantalla { max-width: 520px; margin: 0 auto; min-height: 100vh; padding: 16px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+/* El logo arriba de todas las pantallas (login y menú de clientes ya traen el suyo, más grande) */
+.pantalla:not(.login, .menu-publico)::before { content: ''; flex: none; height: 48px; background: url('/logo-urumita.png') center / contain no-repeat; }
+.pantalla.inicio::before { height: 76px; }
 .encabezado { display: flex; align-items: center; gap: 12px; }
 .derecha { margin-left: auto; text-align: right; }
 .crece { flex: 1; min-width: 0; }
@@ -123,6 +126,11 @@ hr { border: 0; border-top: 1px solid #2e2823; margin: 6px 0; }
 
 /* ---------- Barra ---------- */
 .barra { min-height: 100vh; padding: 24px 28px; display: flex; flex-direction: column; gap: 20px; }
+.barra .encabezado { flex-wrap: wrap; }
+.barra .titulo { min-width: max-content; }
+.barra-logo { height: 64px; width: auto; }
+.barra-vacia { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; font-size: 18px; }
+.barra-vacia img { width: min(460px, 75vw); height: auto; opacity: 0.35; }
 .comandas { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; align-items: start; }
 .comanda { border-radius: 18px; background: var(--superficie); border-top: 6px solid #6b625a; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 .comanda.amarillo { border-top-color: var(--ambar); }
@@ -236,7 +244,7 @@ input[type='number']::-webkit-inner-spin-button, input[type='number']::-webkit-o
 .qr-tarjeta strong { font-size: 18px; }
 @media print {
   body { background: #fff; }
-  .no-imprimir { display: none !important; }
+  .no-imprimir, .pantalla::before { display: none !important; }
   .pantalla.qr-pantalla { max-width: none; padding: 0; }
   .qr-hoja { grid-template-columns: repeat(3, 1fr); gap: 8mm; }
   .qr-tarjeta { border: 1px dashed #999; break-inside: avoid; }

@@ -49,6 +49,7 @@ export default function Barra() {
   return (
     <main className="barra">
       <header className="encabezado">
+        <img src="/logo-urumita.png" alt="Urumita" className="barra-logo" />
         <h1 className="titulo grande crece">Barra</h1>
         <span className="chip">
           Pendientes <b className="ambar">{datos.pendientes.length}</b>
@@ -69,8 +70,13 @@ export default function Barra() {
 
       {error && <p className="error" role="alert">{error}</p>}
 
+      {datos.pendientes.length === 0 && (
+        <div className="barra-vacia">
+          <img src="/logo-urumita.png" alt="" />
+          <p className="tenue">No hay pedidos pendientes.</p>
+        </div>
+      )}
       <section className="comandas">
-        {datos.pendientes.length === 0 && <p className="tenue">No hay pedidos pendientes.</p>}
         {datos.pendientes.map((g) => {
           const min = minutosDesde(g.desde);
           return (

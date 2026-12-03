@@ -92,7 +92,7 @@ export default function Mesas() {
   const clase = (estado) => (estado === 'por_cobrar' ? 'mesa cobrar' : estado ? 'mesa ocupada' : 'mesa');
 
   return (
-    <main className="pantalla">
+    <main className="pantalla inicio">
       <header className="encabezado">
         <div>
           <div className="tenue pequeno">
