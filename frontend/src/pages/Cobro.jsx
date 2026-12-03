@@ -65,6 +65,7 @@ export default function Cobro() {
     if (!motivo?.trim()) return;
     try {
       const { data } = await api.post(`/cuentas/${id}/items/${item.id}/anular`, { motivo });
+      if (data.estado === 'anulada') return navigate('/mesas'); // era lo último: la mesa quedó libre
       setCuenta(data);
     } catch (e) {
       setError(mensajeError(e));

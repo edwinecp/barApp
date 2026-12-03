@@ -59,54 +59,54 @@ async function cuentaAbierta(db, id) {
   return rows[0];
 }
 
-// POST /api/cuentas  { mesa_id }  o  { salon_id, nombre_cliente }
+// POST /api/cuentas  { mesa_id, items }  o  { salon_id, nombre_cliente, items }
+// La cuenta nace con su primer pedido: tocar una mesa y no pedir nada no la ocupa.
 router.post('/', atienden, async (req, res) => {
-  const { mesa_id, salon_id, nombre_cliente } = req.body ?? {};
-  let salonId = salon_id;
+  const { mesa_id, salon_id } = req.body ?? {};
+  const nombre = req.body?.nombre_cliente?.trim() || null;
+  const items = leerItems(req.body);
+  if (!mesa_id && (!nombre || !salon_id)) throw httpError(400, 'Indica el nombre del cliente');
 
-  if (mesa_id) {
-    const { rows } = await query(
-      `SELECT m.salon_id FROM mesas m JOIN salones s ON s.id = m.salon_id
-       WHERE m.id = $1 AND m.activa AND s.activo`,
-      [mesa_id],
-    );
-    if (!rows[0]) throw httpError(400, 'La mesa no está disponible');
-    salonId = rows[0].salon_id;
-  } else if (!nombre_cliente?.trim() || !salon_id) {
-    throw httpError(400, 'Indica el nombre del cliente');
-  }
-
-  try {
+  const id = await tx(async (db) => {
+    let salonId = salon_id;
+    if (mesa_id) {
+      const { rows } = await db.query(
+        `SELECT m.salon_id FROM mesas m JOIN salones s ON s.id = m.salon_id
+         WHERE m.id = $1 AND m.activa AND s.activo`,
+        [mesa_id],
+      );
+      if (!rows[0]) throw httpError(400, 'La mesa no está disponible');
+      salonId = rows[0].salon_id;
+    }
     // La cuenta queda en el turno abierto. FOR SHARE: si en este instante están cerrando la caja,
     // espera; y si la cerraron, no encuentra turno y no abre la cuenta.
-    const { rows } = await query(
-      `INSERT INTO cuentas (salon_id, mesa_id, nombre_cliente, mesero_id, turno_id)
-       SELECT $1, $2, $3, $4, t.id FROM turnos t WHERE t.cerrado_en IS NULL FOR SHARE
-       RETURNING id`,
-      [salonId, mesa_id || null, nombre_cliente?.trim() || null, req.user.id],
-    );
-    if (!rows[0]) throw httpError(400, 'La caja no está abierta');
+    let cuenta = (
+      await db.query(
+        `INSERT INTO cuentas (salon_id, mesa_id, nombre_cliente, mesero_id, turno_id)
+         SELECT $1, $2, $3, $4, t.id FROM turnos t WHERE t.cerrado_en IS NULL FOR SHARE
+         ON CONFLICT (mesa_id) WHERE mesa_id IS NOT NULL AND estado IN ('abierta','por_cobrar') DO NOTHING
+         RETURNING id`,
+        [salonId, mesa_id || null, nombre, req.user.id],
+      )
+    ).rows[0];
+    if (!cuenta && mesa_id) {
+      // Otro mesero abrió la mesa mientras se tomaba este pedido: se suma a esa cuenta
+      cuenta = (await db.query("SELECT id FROM cuentas WHERE mesa_id = $1 AND estado IN ('abierta','por_cobrar')", [mesa_id])).rows[0];
+    }
+    if (!cuenta) throw httpError(400, 'La caja no está abierta');
+    await agregarItems(db, cuenta.id, items, req.user.id);
     // Si la mesa estaba reservada para esta hora, el cliente llegó
     if (mesa_id) {
-      await query(
+      await db.query(
         `UPDATE reservas SET estado = 'llego' WHERE mesa_id = $1 AND estado = 'pendiente'
            AND now() BETWEEN fecha_hora - interval '30 minutes' AND fecha_hora + interval '1 hour'`,
         [mesa_id],
       );
     }
-    avisar(req, 'mesas:update');
-    res.status(201).json({ id: rows[0].id });
-  } catch (e) {
-    // Otro mesero abrió la mesa al mismo tiempo: devolvemos la cuenta existente
-    if (e.code === '23505') {
-      const { rows } = await query(
-        "SELECT id FROM cuentas WHERE mesa_id = $1 AND estado IN ('abierta','por_cobrar')",
-        [mesa_id],
-      );
-      return res.json({ id: rows[0].id });
-    }
-    throw e;
-  }
+    return cuenta.id;
+  });
+  avisar(req, 'mesas:update', 'barra:update');
+  res.status(201).json(await cargarCuenta(id));
 });
 
 // GET /api/cuentas/:id
@@ -137,33 +137,39 @@ async function venderLinea(db, { cuenta, producto, cantidad, precio, promoId, no
   );
 }
 
+function leerItems(body) {
+  const items = Array.isArray(body?.items) ? body.items : [];
+  if (!items.length) throw httpError(400, 'No hay productos para enviar');
+  return items;
+}
+
+// Agrega una ronda a una cuenta abierta (dentro de una transacción)
+async function agregarItems(db, cuentaId, items, usuario) {
+  await cuentaAbierta(db, cuentaId);
+  const promos = await promosVigentes(db); // el precio lo decide el servidor, con la hora del bar
+  for (const it of items) {
+    const cantidad = parseInt(it.cantidad, 10);
+    if (!(cantidad > 0)) throw httpError(400, 'Cantidad inválida');
+    const p = await db.query('SELECT id, categoria_id, precio FROM productos WHERE id = $1 AND activo', [it.producto_id]);
+    if (!p.rows[0]) throw httpError(400, 'Uno de los productos ya no está disponible');
+    const { precio, promo, dosPorUno } = precioCon(p.rows[0], promos);
+    const linea = { cuenta: cuentaId, producto: p.rows[0], nota: it.nota?.trim() || null, usuario };
+    // 2x1: se cobran las impares (3 → 2) y el resto queda en una línea a $0 con la promo, para el reporte
+    const pagan = dosPorUno ? cobrables(cantidad) : cantidad;
+    await venderLinea(db, { ...linea, cantidad: pagan, precio, promoId: dosPorUno ? null : (promo?.id ?? null) });
+    if (pagan < cantidad) {
+      const nota = [linea.nota, '2x1'].filter(Boolean).join(' · ');
+      await venderLinea(db, { ...linea, nota, cantidad: cantidad - pagan, precio: 0, promoId: promo.id });
+    }
+  }
+  // Si habían pedido la cuenta y piden otra ronda, vuelve a quedar abierta
+  await db.query("UPDATE cuentas SET estado = 'abierta' WHERE id = $1", [cuentaId]);
+}
+
 // POST /api/cuentas/:id/items  { items: [{ producto_id, cantidad, nota }] }
 router.post('/:id/items', atienden, async (req, res) => {
-  const items = Array.isArray(req.body?.items) ? req.body.items : [];
-  if (!items.length) throw httpError(400, 'No hay productos para enviar');
-
-  await tx(async (db) => {
-    await cuentaAbierta(db, req.params.id);
-    const promos = await promosVigentes(db); // el precio lo decide el servidor, con la hora del bar
-    for (const it of items) {
-      const cantidad = parseInt(it.cantidad, 10);
-      if (!(cantidad > 0)) throw httpError(400, 'Cantidad inválida');
-      const p = await db.query('SELECT id, categoria_id, precio FROM productos WHERE id = $1 AND activo', [it.producto_id]);
-      if (!p.rows[0]) throw httpError(400, 'Uno de los productos ya no está disponible');
-      const { precio, promo, dosPorUno } = precioCon(p.rows[0], promos);
-      const linea = { cuenta: req.params.id, producto: p.rows[0], nota: it.nota?.trim() || null, usuario: req.user.id };
-      // 2x1: se cobran las impares (3 → 2) y el resto queda en una línea a $0 con la promo, para el reporte
-      const pagan = dosPorUno ? cobrables(cantidad) : cantidad;
-      await venderLinea(db, { ...linea, cantidad: pagan, precio, promoId: dosPorUno ? null : (promo?.id ?? null) });
-      if (pagan < cantidad) {
-        const nota = [linea.nota, '2x1'].filter(Boolean).join(' · ');
-        await venderLinea(db, { ...linea, nota, cantidad: cantidad - pagan, precio: 0, promoId: promo.id });
-      }
-    }
-    // Si habían pedido la cuenta y piden otra ronda, vuelve a quedar abierta
-    await db.query("UPDATE cuentas SET estado = 'abierta' WHERE id = $1", [req.params.id]);
-  });
-
+  const items = leerItems(req.body);
+  await tx((db) => agregarItems(db, req.params.id, items, req.user.id));
   avisar(req, 'mesas:update', 'barra:update');
   res.status(201).json(await cargarCuenta(req.params.id));
 });
@@ -198,6 +204,12 @@ router.post('/:id/items/:itemId/anular', cobran, async (req, res) => {
                   SELECT insumo_id, 'anulacion', total, $1, $2, $3 FROM v)
        UPDATE insumos i SET stock_actual = i.stock_actual + v.total FROM v WHERE i.id = v.insumo_id`,
       [req.params.itemId, req.user.id, motivo],
+    );
+    // Si no quedó nada, la cuenta se cierra y la mesa vuelve a estar libre
+    await db.query(
+      `UPDATE cuentas SET estado = 'anulada', cerrada_en = now()
+       WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM pedido_items WHERE cuenta_id = $1 AND estado <> 'anulado')`,
+      [req.params.id],
     );
   });
   avisar(req, 'mesas:update', 'barra:update');

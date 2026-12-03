@@ -49,7 +49,7 @@ app.use((req, res, next) => {
 });
 app.use(express.json());
 
-app.get('/api/salud', (req, res) => res.json({ ok: true }));
+app.get('/api/salud', (req, res) => res.json({ ok: true, version: process.env.RENDER_GIT_COMMIT?.slice(0, 7) })); // para saber qué quedó publicado
 app.use('/api/auth', authRoutes);
 app.use('/api/salones', salonesRoutes);
 app.use('/api/carta', cartaRoutes);

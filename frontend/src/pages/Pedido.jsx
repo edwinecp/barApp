@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { useEvento } from '../tiempoReal.js';
 import FotoProducto from '../FotoProducto.jsx';
@@ -13,7 +13,9 @@ let siguienteClave = 1;
 export default function Pedido() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [cuenta, setCuenta] = useState(null);
+  const { state: destinoNuevo } = useLocation(); // en /cuenta/nueva: la mesa o el nombre que se tocó en Mesas
+  const nueva = id === 'nueva'; // aún no existe: se crea al enviar el primer pedido
+  const [cuenta, setCuenta] = useState(nueva ? { ...destinoNuevo, estado: 'abierta', items: [], total: 0 } : null);
   const [carta, setCarta] = useState([]);
   const [categoriaId, setCategoriaId] = useState(null);
   const [buscar, setBuscar] = useState('');
@@ -22,13 +24,14 @@ export default function Pedido() {
   const [error, setError] = useState('');
 
   const cargarCuenta = useCallback(async () => {
+    if (nueva) return;
     try {
       const { data } = await api.get(`/cuentas/${id}`);
       setCuenta(data);
     } catch (e) {
       setError(mensajeError(e));
     }
-  }, [id]);
+  }, [id, nueva]);
 
   const cargarCarta = useCallback(() => {
     api
@@ -75,10 +78,13 @@ export default function Pedido() {
     setEnviando(true);
     setError('');
     try {
-      const { data } = await api.post(`/cuentas/${id}/items`, {
-        items: nuevos.map(({ producto_id, cantidad, nota }) => ({ producto_id, cantidad, nota })),
-      });
+      const items = nuevos.map(({ producto_id, cantidad, nota }) => ({ producto_id, cantidad, nota }));
+      const { mesa_id, salon_id, nombre_cliente } = cuenta;
+      const { data } = nueva
+        ? await api.post('/cuentas', { mesa_id, salon_id, nombre_cliente, items })
+        : await api.post(`/cuentas/${id}/items`, { items });
       setCuenta(data);
+      if (nueva) navigate(`/cuenta/${data.id}`, { replace: true });
       setNuevos([]);
       setBuscar('');
     } catch (e) {
@@ -97,6 +103,7 @@ export default function Pedido() {
     }
   }
 
+  if (nueva && !destinoNuevo) return <Navigate to="/mesas" replace />;
   if (!cuenta) {
     return (
       <main className="pantalla">
@@ -123,7 +130,8 @@ export default function Pedido() {
         <div className="crece">
           <h1 className="titulo">{destino}</h1>
           <div className="tenue pequeno">
-            {cuenta.salon_nombre} · abierta hace {tiempo(minutosDesde(cuenta.abierta_en))} · {cuenta.mesero_nombre}
+            {cuenta.salon_nombre} ·{' '}
+            {nueva ? 'se abre al enviar el pedido' : `abierta hace ${tiempo(minutosDesde(cuenta.abierta_en))} · ${cuenta.mesero_nombre}`}
           </div>
         </div>
         {hayPromo && <span className="etiqueta promo">HAPPY HOUR</span>}

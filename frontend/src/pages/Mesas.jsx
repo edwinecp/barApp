@@ -62,26 +62,20 @@ export default function Mesas() {
     else navigate(`/cuenta/${cuentaId}`);
   }
 
-  async function tocarMesa(mesa) {
-    if (mesa.cuenta_id) return irACuenta(mesa.cuenta_id, mesa.cuenta_estado);
-    try {
-      const { data } = await api.post('/cuentas', { mesa_id: mesa.id });
-      navigate(`/cuenta/${data.id}`);
-    } catch (e) {
-      setError(mensajeError(e));
-    }
+  // La cuenta se crea al enviar el primer pedido: mirar la carta y volver no ocupa la mesa
+  function cuentaNueva(destino) {
+    if (turno === null) return setError('La caja no está abierta');
+    navigate('/cuenta/nueva', { state: { ...destino, salon_id: salon.id, salon_nombre: salon.nombre } });
   }
 
-  async function abrirANombre(e) {
+  function tocarMesa(mesa) {
+    if (mesa.cuenta_id) irACuenta(mesa.cuenta_id, mesa.cuenta_estado);
+    else cuentaNueva({ mesa_id: mesa.id, mesa_nombre: mesa.nombre });
+  }
+
+  function abrirANombre(e) {
     e.preventDefault();
-    try {
-      const { data } = await api.post('/cuentas', { salon_id: salon.id, nombre_cliente: nombreCliente });
-      setNombreCliente('');
-      setMostrarNombre(false);
-      navigate(`/cuenta/${data.id}`);
-    } catch (err) {
-      setError(mensajeError(err));
-    }
+    cuentaNueva({ nombre_cliente: nombreCliente.trim() });
   }
 
   function salir() {
