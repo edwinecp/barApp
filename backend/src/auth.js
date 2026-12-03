@@ -1,25 +1,46 @@
 import jwt from 'jsonwebtoken';
 import { query } from './db.js';
+import { httpError } from './errores.js';
+
+const firmar = (datos, expiresIn) => jwt.sign(datos, process.env.JWT_SECRET, { algorithm: 'HS256', expiresIn });
+const leer = (token) => jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+
+export const tokenSesion = (u) => firmar({ id: u.id, v: u.pin_version }, '14h');
+
+// Marca un celular o PC donde ya entró alguien del bar: tiene su propio límite de PIN incorrectos,
+// así un extraño probando claves no bloquea a los equipos del bar.
+export const tokenDispositivo = (id) => firmar({ dispositivo: id }, '180d');
+export function dispositivoDe(token) {
+  try {
+    return leer(token).dispositivo ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// El usuario de una sesión, leído de la base: si lo desactivaron, le cambiaron el rol o el PIN, aplica de inmediato
+export async function usuarioDe(token) {
+  if (!token) throw httpError(401, 'No has iniciado sesión');
+  let sesion;
+  try {
+    sesion = leer(token);
+  } catch {
+    throw httpError(401, 'La sesión expiró, vuelve a ingresar');
+  }
+  const { rows } = await query('SELECT id, nombre, rol FROM usuarios WHERE id = $1 AND pin_version = $2 AND activo', [
+    sesion.id ?? null,
+    sesion.v ?? null,
+  ]);
+  if (!rows[0]) throw httpError(401, 'Tu sesión se cerró, vuelve a ingresar');
+  return rows[0];
+}
 
 // Middleware: exige sesión válida y, opcionalmente, uno de los roles indicados
 export function auth(roles) {
   return async (req, res, next) => {
     const header = req.headers.authorization || '';
-    const token = header.startsWith('Bearer ') ? header.slice(7) : null;
-    if (!token) return res.status(401).json({ error: 'No has iniciado sesión' });
-    let sesion;
-    try {
-      sesion = jwt.verify(token, process.env.JWT_SECRET);
-    } catch {
-      return res.status(401).json({ error: 'La sesión expiró, vuelve a ingresar' });
-    }
-    // Leer el usuario actual: si lo desactivaron o le cambiaron el rol, aplica de inmediato
-    const { rows } = await query('SELECT id, nombre, rol FROM usuarios WHERE id = $1 AND activo', [sesion.id]);
-    if (!rows[0]) return res.status(401).json({ error: 'Tu usuario está desactivado' });
-    req.user = rows[0];
-    if (roles && !roles.includes(req.user.rol)) {
-      return res.status(403).json({ error: 'No tienes permiso para esta acción' });
-    }
+    req.user = await usuarioDe(header.startsWith('Bearer ') ? header.slice(7) : null);
+    if (roles && !roles.includes(req.user.rol)) throw httpError(403, 'No tienes permiso para esta acción');
     next();
   };
 }

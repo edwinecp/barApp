@@ -9,17 +9,22 @@ const ROLES = [
   ['admin', 'Administrador'],
 ];
 const nombreRol = Object.fromEntries(ROLES);
+const cuando = (f) => new Date(f).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' });
+const equipo = (n) => ['iPhone', 'iPad', 'Android', 'Windows', 'Mac'].find((e) => n?.includes(e)) ?? 'Otro';
 const VACIO = { nombre: '', rol: 'mesero', pin: '' };
 
 export default function Usuarios() {
   const [usuarios, setUsuarios] = useState([]);
+  const [accesos, setAccesos] = useState([]);
   const [error, setError] = useState('');
   const [editando, setEditando] = useState(null); // id, 'nuevo' o null
   const [datos, setDatos] = useState(VACIO);
 
   const cargar = useCallback(async () => {
     try {
-      setUsuarios((await api.get('/usuarios')).data);
+      const [u, a] = await Promise.all([api.get('/usuarios'), api.get('/usuarios/accesos')]);
+      setUsuarios(u.data);
+      setAccesos(a.data);
     } catch (e) {
       setError(mensajeError(e));
     }
@@ -67,7 +72,7 @@ export default function Usuarios() {
         ))}
       </select>
       <label className="pequeno tenue" htmlFor="u-pin">
-        {editando === 'nuevo' || datos.reactivar ? 'PIN (4 dígitos)' : 'PIN nuevo (déjalo vacío para no cambiarlo)'}
+        {editando === 'nuevo' || datos.reactivar ? 'PIN (6 dígitos)' : 'PIN nuevo (déjalo vacío para no cambiarlo)'}
       </label>
       <input
         id="u-pin"
@@ -75,7 +80,7 @@ export default function Usuarios() {
         type="password"
         inputMode="numeric"
         autoComplete="new-password"
-        maxLength={4}
+        maxLength={6}
         value={datos.pin}
         onChange={(e) => setDatos({ ...datos, pin: e.target.value.replace(/\D/g, '') })}
       />
@@ -83,7 +88,7 @@ export default function Usuarios() {
       <div className="fila">
         <button
           className="boton principal chico"
-          disabled={!datos.nombre.trim() || ((editando === 'nuevo' || datos.reactivar) ? datos.pin.length !== 4 : datos.pin.length % 4 !== 0)}
+          disabled={!datos.nombre.trim() || ((editando === 'nuevo' || datos.reactivar) ? datos.pin.length !== 6 : datos.pin.length % 6 !== 0)}
         >
           {datos.reactivar ? 'Reactivar' : 'Guardar'}
         </button>
@@ -116,6 +121,7 @@ export default function Usuarios() {
                   {nombreRol[u.rol]}
                   {!u.activo && ' · desactivado'}
                 </div>
+                {u.activo && u.pin_viejo && <div className="ambar pequeno">No puede entrar: asígnale un PIN de 6 dígitos</div>}
               </div>
               {u.activo ? (
                 <>
@@ -131,6 +137,21 @@ export default function Usuarios() {
           ),
         )}
       </div>
+
+      <section className="tarjeta">
+        <div className="negrita">Últimos ingresos</div>
+        <p className="tenue pequeno">Si ves un ingreso que no reconoces, cámbiale el PIN a ese usuario: se cierran sus sesiones al instante.</p>
+        {accesos.map((a) => (
+          <div key={a.id} className="fila-precio pequeno">
+            <span className={a.usuario ? '' : 'error'}>{a.usuario ?? 'PIN incorrecto'}</span>
+            <span className="tenue derecha">
+              {cuando(a.creado_en)} · {equipo(a.navegador)}
+              <br />
+              {a.ip}
+            </span>
+          </div>
+        ))}
+      </section>
 
       <div className="pie">
         {editando === 'nuevo' ? formulario : (

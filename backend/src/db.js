@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import pg from 'pg';
 
 // Devolver NUMERIC y COUNT como números de JavaScript (no como texto)
@@ -10,8 +11,8 @@ export const esquema = process.env.DB_SCHEMA || 'bar_app';
 
 export const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL,
-  // Supabase exige SSL; su certificado no está en el almacén de Node
-  ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+  // Supabase firma con su propia autoridad (vence en abril de 2031): con ella se comprueba que de verdad es su servidor
+  ssl: process.env.DB_SSL === 'true' ? { ca: fs.readFileSync(new URL('../certs/supabase-ca-2021.crt', import.meta.url), 'utf8') } : undefined,
   // Todas las tablas viven en su propio esquema (la base es compartida con Futarix).
   // Sin "public" en la ruta: así un DROP nunca puede tocar tablas de otro proyecto.
   options: `-c search_path=${esquema}`,

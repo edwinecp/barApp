@@ -59,7 +59,19 @@ La IP aparece en la terminal de Vite como "Network".
 | 3333 | Carlos        | mesero    | Mesas y pedidos                |
 | 4444 | Andrés        | bartender | Pantalla de barra              |
 
-Cámbialos en **Admin → Usuarios** antes de usar el sistema de verdad.
+Solo sirven para estrenar una instalación: el administrador escribe 1111 y ✓, y la app le exige crear un PIN de 6 dígitos.
+Los demás no pueden entrar hasta que él les asigne uno en **Admin → Usuarios**.
+
+## Seguridad
+
+- **PIN de 6 dígitos**, sin repetidos ni fáciles (123456, 111111…). Cambiarlo cierra al instante las sesiones de ese usuario:
+  es lo que hay que hacer si se pierde un celular o alguien se va.
+- **Intentos**: 10 PIN incorrectos por equipo cada 15 min. Los equipos donde nunca ha entrado nadie comparten además un tope de
+  30 por hora, así un extraño probando claves no bloquea a los equipos del bar.
+- **Admin → Usuarios → Últimos ingresos**: quién entró, cuándo y desde dónde, y los PIN incorrectos (se guardan 90 días).
+- Si se pierde el PIN del administrador, desde el PC con el `.env` de producción: `cd backend && npm run pin -- Administrador 482913`.
+- `frontend/vercel.json` solo deja a la app hablar con el backend de Render: si cambia esa dirección, cámbiala también ahí.
+- `backend/certs` es el certificado público de Supabase (no es secreto); vence en abril de 2031.
 
 ## Publicar (Vercel + Render + Supabase)
 

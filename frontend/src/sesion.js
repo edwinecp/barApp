@@ -6,8 +6,9 @@ export function getUsuario() {
   }
 }
 
-export function guardarSesion(token, usuario) {
+export function guardarSesion({ token, usuario, dispositivo }) {
   localStorage.setItem('token', token);
+  localStorage.setItem('dispositivo', dispositivo); // se queda al salir: marca este equipo como del bar
   localStorage.setItem('usuario', JSON.stringify(usuario));
 }
 

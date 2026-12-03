@@ -3,23 +3,42 @@ import { useNavigate } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { guardarSesion, inicioPara } from '../sesion.js';
 
+const LARGO = 6;
 const TECLAS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
 export default function Login() {
   const [pin, setPin] = useState('');
+  const [cambio, setCambio] = useState(null); // al crear el PIN nuevo: { viejo, nuevo? }
   const [error, setError] = useState('');
   const [cargando, setCargando] = useState(false);
   const navigate = useNavigate();
 
   async function entrar(valor) {
+    if (cambio && !cambio.nuevo) {
+      setCambio({ ...cambio, nuevo: valor });
+      return setPin('');
+    }
+    if (cambio && cambio.nuevo !== valor) {
+      setError('No coinciden. Escribe de nuevo el PIN que quieres');
+      setCambio({ viejo: cambio.viejo });
+      return setPin('');
+    }
     setCargando(true);
     setError('');
     try {
-      const { data } = await api.post('/auth/login', { pin: valor });
-      guardarSesion(data.token, data.usuario);
+      const { data } = await api.post('/auth/login', {
+        pin: cambio?.viejo ?? valor,
+        ...(cambio && { pin_nuevo: valor }),
+        dispositivo: localStorage.getItem('dispositivo'),
+      });
+      guardarSesion(data);
       navigate(inicioPara(data.usuario.rol), { replace: true });
     } catch (e) {
-      setError(mensajeError(e));
+      if (e.response?.data?.cambiar_pin) setCambio({ viejo: valor });
+      else {
+        setError(mensajeError(e));
+        if (cambio) setCambio({ viejo: cambio.viejo }); // el nuevo no sirvió: elegir otro
+      }
       setPin('');
     } finally {
       setCargando(false);
@@ -27,11 +46,11 @@ export default function Login() {
   }
 
   function tecla(digito) {
-    if (cargando || pin.length >= 4) return;
+    if (cargando || pin.length >= LARGO) return;
     const nuevo = pin + digito;
     setPin(nuevo);
     setError('');
-    if (nuevo.length === 4) entrar(nuevo);
+    if (nuevo.length === LARGO) entrar(nuevo);
   }
 
   return (
@@ -39,10 +58,12 @@ export default function Login() {
       <h1 className="marca">
         <img src="/logo-urumita.png" alt="Urumita, boutique de licores" width="280" />
       </h1>
-      <p className="tenue">Ingresa tu PIN para empezar</p>
+      <p className="tenue" role="status">
+        {!cambio ? 'Ingresa tu PIN para empezar' : cambio.nuevo ? 'Escríbelo otra vez para confirmar' : 'Crea tu PIN nuevo de 6 dígitos'}
+      </p>
 
-      <div className="puntos" aria-label={`${pin.length} de 4 dígitos`}>
-        {[0, 1, 2, 3].map((i) => (
+      <div className="puntos" aria-label={`${pin.length} de ${LARGO} dígitos`}>
+        {Array.from({ length: LARGO }, (_, i) => (
           <span key={i} className={i < pin.length ? 'punto lleno' : 'punto'} />
         ))}
       </div>
@@ -60,7 +81,14 @@ export default function Login() {
         <button className="tecla" onClick={() => tecla('0')} disabled={cargando}>
           0
         </button>
-        <span />
+        {/* Los PIN de 4 dígitos de antes: el administrador entra una última vez y lo cambia */}
+        {!cambio && pin.length === 4 ? (
+          <button className="tecla fantasma" aria-label="Entrar con PIN de 4 dígitos" onClick={() => entrar(pin)} disabled={cargando}>
+            ✓
+          </button>
+        ) : (
+          <span />
+        )}
       </div>
     </main>
   );

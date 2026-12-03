@@ -56,8 +56,8 @@ async function validarMesa({ id, mesa_id, salon_id, fecha, hora }) {
   if (choque.rowCount) throw httpError(400, 'Esa mesa ya está reservada cerca de esa hora');
 }
 
-// GET /api/reservas?desde=YYYY-MM-DD&hasta=YYYY-MM-DD  (por defecto, hoy)
-router.get('/', auth(), async (req, res) => {
+// GET /api/reservas?desde=YYYY-MM-DD&hasta=YYYY-MM-DD  (por defecto, hoy). Trae teléfonos de clientes: solo quien gestiona reservas
+router.get('/', gestionan, async (req, res) => {
   const hoy = new Date().toLocaleDateString('en-CA', { timeZone: ZONA });
   const desde = FECHA.test(req.query.desde ?? '') ? req.query.desde : hoy;
   const hasta = FECHA.test(req.query.hasta ?? '') ? req.query.hasta : desde;

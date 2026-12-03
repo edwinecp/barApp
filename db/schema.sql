@@ -3,7 +3,7 @@
 
 SET search_path TO bar_app;  -- nunca en public: la base es compartida con Futarix
 
-DROP TABLE IF EXISTS liquidaciones, configuracion, reservas, promociones, conteos, movimientos_inv, pagos, pedido_items, cuentas, turno_cierres,
+DROP TABLE IF EXISTS accesos, liquidaciones, configuracion, reservas, promociones, conteos, movimientos_inv, pagos, pedido_items, cuentas, turno_cierres,
   turnos, recetas, insumos, productos, categorias, salon_meseros, mesas, salones, usuarios, migraciones CASCADE;
 
 -- Migraciones ya aplicadas (db/migraciones). db:setup las marca todas, porque este archivo ya las incluye.
@@ -17,8 +17,19 @@ CREATE TABLE usuarios (
   nombre TEXT NOT NULL,
   rol TEXT NOT NULL CHECK (rol IN ('admin','cajero','mesero','bartender')),
   pin_hash TEXT NOT NULL,
-  activo BOOLEAN NOT NULL DEFAULT true
+  activo BOOLEAN NOT NULL DEFAULT true,
+  pin_version INT NOT NULL DEFAULT 0    -- +1 con cada PIN nuevo (cierra sesiones); 0 = PIN de 4 dígitos (migración 014)
 );
+
+-- Quién entró, y los PIN incorrectos (usuario_id NULL). Se guardan 90 días. Migración 014
+CREATE TABLE accesos (
+  id SERIAL PRIMARY KEY,
+  creado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+  usuario_id INT REFERENCES usuarios(id),
+  ip TEXT,
+  navegador TEXT
+);
+CREATE INDEX accesos_fecha ON accesos (creado_en);
 
 CREATE TABLE salones (
   id SERIAL PRIMARY KEY,
