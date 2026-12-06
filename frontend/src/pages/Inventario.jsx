@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { useEvento } from '../tiempoReal.js';
-import { costoPor, dinero, existencias } from '../formato.js';
+import { costoPor, dinero, existencias, paginar } from '../formato.js';
 import { puede } from '../sesion.js';
+import Paginador from '../Paginador.jsx';
 
 const TIPOS = { venta: 'Venta', anulacion: 'Anulación', compra: 'Compra', merma: 'Merma', ajuste: 'Ajuste' };
 
@@ -13,6 +14,7 @@ export default function Inventario() {
   const [buscar, setBuscar] = useState('');
   const [soloBajos, setSoloBajos] = useState(() => new URLSearchParams(location.search).has('bajos')); // desde el aviso de Mesas
   const [abierto, setAbierto] = useState(null);
+  const [pagina, setPagina] = useState(0);
 
   const cargar = useCallback(async () => {
     try {
@@ -29,6 +31,7 @@ export default function Inventario() {
 
   const texto = buscar.trim().toLowerCase();
   const visibles = insumos.filter((i) => (!soloBajos || i.bajo) && i.nombre.toLowerCase().includes(texto));
+  const hoja = paginar(visibles, pagina);
   const valor = insumos.reduce((s, i) => s + i.valor, 0);
   const bajos = insumos.filter((i) => i.bajo).length;
 
@@ -46,8 +49,8 @@ export default function Inventario() {
 
       <div className="fila">
         <label className="oculto" htmlFor="buscar">Buscar insumo</label>
-        <input id="buscar" className="campo" placeholder="Buscar (ej. Buchanan's)" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
-        <button className={soloBajos ? 'chip activo' : 'chip'} aria-pressed={soloBajos} onClick={() => setSoloBajos(!soloBajos)}>
+        <input id="buscar" className="campo" placeholder="Buscar (ej. Buchanan's)" value={buscar} onChange={(e) => { setBuscar(e.target.value); setPagina(0); }} />
+        <button className={soloBajos ? 'chip activo' : 'chip'} aria-pressed={soloBajos} onClick={() => { setSoloBajos(!soloBajos); setPagina(0); }}>
           Bajo mínimo
         </button>
       </div>
@@ -55,7 +58,7 @@ export default function Inventario() {
       {error && <p className="error" role="alert">{error}</p>}
 
       <div className="lista">
-        {visibles.map((i) => (
+        {hoja.items.map((i) => (
           <div key={i.id}>
             <button className="producto fila-boton" aria-expanded={abierto === i.id} onClick={() => setAbierto(abierto === i.id ? null : i.id)}>
               <div className="crece">
@@ -73,6 +76,7 @@ export default function Inventario() {
           </div>
         ))}
         {!visibles.length && <p className="tenue">No hay insumos que coincidan.</p>}
+        <Paginador pagina={hoja.pagina} paginas={hoja.paginas} onCambio={setPagina} />
       </div>
     </main>
   );

@@ -60,3 +60,10 @@ export function buscarProductos(carta, texto) {
     .flatMap((c) => c.productos.filter((p) => palabras.every((w) => simple(`${p.nombre} ${c.nombre}`).includes(w))))
     .sort((a, b) => empieza(b) - empieza(a));
 }
+
+// Corta la página pedida; si la lista se achicó (búsqueda, filtro) cae en la última que exista
+export function paginar(lista, pagina, porPagina = 10) {
+  const paginas = Math.max(1, Math.ceil(lista.length / porPagina));
+  const actual = Math.min(pagina, paginas - 1);
+  return { items: lista.slice(actual * porPagina, actual * porPagina + porPagina), pagina: actual, paginas };
+}

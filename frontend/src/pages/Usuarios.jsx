@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
+import Paginador from '../Paginador.jsx';
+import { paginar } from '../formato.js';
 
 const ROLES = [
   ['mesero', 'Mesero'],
@@ -16,6 +18,7 @@ const VACIO = { nombre: '', rol: 'mesero', pin: '' };
 export default function Usuarios() {
   const [usuarios, setUsuarios] = useState([]);
   const [accesos, setAccesos] = useState([]);
+  const [paginaAccesos, setPaginaAccesos] = useState(0);
   const [error, setError] = useState('');
   const [editando, setEditando] = useState(null); // id, 'nuevo' o null
   const [datos, setDatos] = useState(VACIO);
@@ -97,6 +100,8 @@ export default function Usuarios() {
     </form>
   );
 
+  const ingresos = paginar(accesos, paginaAccesos);
+
   return (
     <main className="pantalla">
       <header className="encabezado">
@@ -141,7 +146,7 @@ export default function Usuarios() {
       <section className="tarjeta">
         <div className="negrita">Últimos ingresos</div>
         <p className="tenue pequeno">Si ves un ingreso que no reconoces, cámbiale el PIN a ese usuario: se cierran sus sesiones al instante.</p>
-        {accesos.map((a) => (
+        {ingresos.items.map((a) => (
           <div key={a.id} className="fila-precio pequeno">
             <span className={a.usuario ? '' : 'error'}>{a.usuario ?? 'PIN incorrecto'}</span>
             <span className="tenue derecha">
@@ -151,6 +156,7 @@ export default function Usuarios() {
             </span>
           </div>
         ))}
+        <Paginador pagina={ingresos.pagina} paginas={ingresos.paginas} onCambio={setPaginaAccesos} />
       </section>
 
       <div className="pie">
