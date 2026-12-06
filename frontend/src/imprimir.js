@@ -10,7 +10,8 @@ const ENCABEZADO = `
   <div class="centro">
     <div class="marca">URUMITA</div>
     <div>BOUTIQUE DE LICORES</div>
-    <div class="peq">CLL 39 N 20-204 · @urumitabq</div>
+    <div class="peq">CLL 39 N 20-204 · San José · @urumitabq</div>
+    <div class="peq">Reservas 300 521 5124</div>
   </div>`;
 
 const fila = (izq, der, clase = '') => `<div class="fila ${clase}"><span>${izq}</span><span>${der}</span></div>`;
@@ -35,10 +36,15 @@ export function precuenta(cuenta, propina = Math.round((cuenta.total * 0.1) / 10
     ${lineas}
     <hr>
     ${cuenta.descuento ? fila('Consumo', valor(cuenta.subtotal)) + fila(`Descuento${cuenta.descuento_tipo === 'porcentaje' ? ` ${cuenta.descuento_valor}%` : ''}`, `-${valor(cuenta.descuento)}`) : ''}
-    ${fila('Subtotal', valor(cuenta.total))}
+    ${fila('TOTAL', valor(cuenta.total), 'total')}
+    ${propina ? `
+    <hr>
     ${fila('Propina sugerida 10%', valor(propina))}
-    ${fila('TOTAL', valor(cuenta.total + propina), 'total')}
-    <p class="centro peq">La propina es voluntaria.<br>Este documento no es una factura.<br>¡Gracias por tu visita!</p>`;
+    ${fila('Total con propina', valor(cuenta.total + propina))}
+    <div class="propina">¿Acepta pagar propina por el servicio recibido?<br>SÍ ( )&nbsp;&nbsp;&nbsp;NO ( )</div>
+    <div>Otro valor: $__________</div>
+    <p class="peq">Por disposición de la Superintendencia de Industria y Comercio se informa que en este establecimiento la propina es sugerida y corresponde al 10% del valor de la cuenta. Usted puede aceptarla, rechazarla o modificarla según su valoración del servicio. Si no desea pagarla, haga caso omiso de ella; si desea dejar un valor diferente, indíquelo arriba.</p>` : ''}
+    <p class="centro peq">Este documento no es una factura.<br>¡Gracias por tu visita!</p>`;
 }
 
 // Comanda para la barra: grande y sin precios
@@ -68,6 +74,7 @@ const ESTILO = `
   .fila { display: flex; justify-content: space-between; gap: 8px; }
   .fila span:last-child { white-space: nowrap; }
   .total { font-size: 16px; font-weight: 700; margin-top: 4px; }
+  .propina { margin: 8px 0 4px; font-weight: 700; }
   .item { font-size: 16px; margin: 4px 0; }
   .nota { font-size: 13px; padding-left: 14px; }
   hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
