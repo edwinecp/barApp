@@ -2,7 +2,8 @@
 // Devuelve false si no responde (otro equipo, o el servicio apagado): cobrar nunca debe fallar por el cajón.
 export async function abrirCajon() {
   try {
-    const r = await fetch('http://localhost:9555/abrir', { method: 'POST', signal: AbortSignal.timeout(20000) // da tiempo a aceptar el permiso de red local de Chrome });
+    // 20 s: da tiempo a aceptar el permiso de red local que pide Chrome la primera vez
+    const r = await fetch('http://localhost:9555/abrir', { method: 'POST', signal: AbortSignal.timeout(20000) });
     return r.ok;
   } catch {
     return false;
