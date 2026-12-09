@@ -242,7 +242,7 @@ export default function Mesas() {
               <span className="mesa-nombre">
                 {m.nombre}
                 {m.cuenta_estado === 'por_cobrar' && <em>CUENTA</em>}
-                {conListo.has(m.cuenta_id) && <em className="listo">🔔 LISTO</em>}
+                {conListo.has(m.cuenta_id) && <em className="listo">LISTO</em>}
               </span>
               {m.cuenta_id ? (
                 <span>

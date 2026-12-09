@@ -7,9 +7,9 @@
   --texto: #f5efe6;
   --tenue: #a89f94;
   --ambar: #f2a93b;
-  --ambar-fondo: #2a2118;
-  --rojo: #f07a6a;
-  --rojo-fondo: #2e1c19;
+  --ambar-fondo: #3a2a12;
+  --rojo: #ff4f7b; /* frambuesa: se distingue del ámbar aun con poca luz o daltonismo */
+  --rojo-fondo: #33141d;
   --verde: #7fd39a;
   --verde-fondo: #1b2a20;
   font-family: Inter, system-ui, sans-serif;
@@ -94,14 +94,14 @@ hr { border: 0; border-top: 1px solid #2e2823; margin: 6px 0; }
 .dot.cobrar { background: var(--rojo); }
 .cuadricula { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .mesa { height: 104px; border-radius: 16px; border: 1.5px dashed #4a423b; background: var(--superficie); padding: 12px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; }
-.mesa.ocupada { border: 1.5px solid var(--ambar); background: var(--ambar-fondo); }
-.mesa.cobrar { border: 1.5px solid var(--rojo); background: var(--rojo-fondo); }
+.mesa.ocupada { border: 2px solid var(--ambar); background: var(--ambar-fondo); }
+.mesa.cobrar { border: 2px solid var(--rojo); background: var(--rojo-fondo); }
 .mesa strong { display: block; font-size: 14px; }
 .mesa small { font-size: 11px; color: #c9bfb3; }
 .mesa-nombre { font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 6px; overflow: hidden; }
 .mesa-nombre.pequeno { font-size: 15px; }
 .mesa small.cliente { display: block; color: var(--ambar); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mesa-nombre em { font-style: normal; font-size: 10px; color: var(--rojo); }
+.mesa-nombre em { white-space: nowrap; font-style: normal; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--rojo); color: var(--fondo); }
 
 /* ---------- Pedido ---------- */
 .lista { display: flex; flex-direction: column; gap: 8px; }
@@ -265,7 +265,7 @@ input[type='number']::-webkit-inner-spin-button, input[type='number']::-webkit-o
 .paginador { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
 
 /* Pedido listo en barra: aviso para el mesero */
-.mesa-nombre em.listo { color: var(--verde); }
+.mesa-nombre em.listo { background: var(--verde); }
 .aviso-listo { display: grid; gap: 8px; border: 1px solid var(--verde); }
 .aviso-listo .listos { margin-top: 0; gap: 8px; }
 .aviso-listo .chip { min-height: 44px; text-align: left; }
