@@ -29,7 +29,7 @@ export function precuenta(cuenta, propina = Math.round((cuenta.total * 0.1) / 10
   return `
     ${ENCABEZADO}
     <div class="centro titulo">PRECUENTA</div>
-    <div>${esc(destino)} · ${esc(cuenta.salon_nombre)}</div>
+    <div class="fuerte">${esc(destino)} · ${esc(cuenta.salon_nombre)}</div>
     <div>Atendió: ${esc(cuenta.mesero_nombre ?? '')}</div>
     <div>${fecha()}</div>
     <hr>
@@ -40,7 +40,7 @@ export function precuenta(cuenta, propina = Math.round((cuenta.total * 0.1) / 10
     ${propina ? `
     <hr>
     ${fila('Propina sugerida 10%', valor(propina))}
-    ${fila('Total con propina', valor(cuenta.total + propina))}
+    ${fila('Total con propina', valor(cuenta.total + propina), 'fuerte')}
     <div class="propina">¿Acepta pagar propina por el servicio recibido?<br>SÍ ( )&nbsp;&nbsp;&nbsp;NO ( )</div>
     <div>Otro valor: $__________</div>
     <p class="peq">Por disposición de la Superintendencia de Industria y Comercio se informa que en este establecimiento la propina es sugerida y corresponde al 10% del valor de la cuenta. Usted puede aceptarla, rechazarla o modificarla según su valoración del servicio. Si no desea pagarla, haga caso omiso de ella; si desea dejar un valor diferente, indíquelo arriba.</p>` : ''}
@@ -84,21 +84,23 @@ export function comanda(grupo) {
 const ESTILO = `
   @page { size: 72mm auto; margin: 0; }
   * { box-sizing: border-box; }
-  /* Todo en negrita y Arial: en térmica (203 ppp) los trazos finos de Courier salen casi invisibles */
-  body { width: 72mm; margin: 0; padding: 2mm 1.5mm 8mm; font: 700 13px/1.35 Arial, Helvetica, sans-serif; color: #000; background: #fff; }
+  /* Consolas: fina como la letra propia de la impresora pero sin los trazos de 1 punto de Courier, que salían casi invisibles.
+     Solo lo importante va en negrita. */
+  body { width: 72mm; margin: 0; padding: 2mm 1.5mm 8mm; font: 400 13px/1.35 Consolas, 'Lucida Console', monospace; color: #000; background: #fff; }
+  b, .fuerte { font-weight: 700; }
   .centro { text-align: center; }
   .logo { display: block; width: 58mm; margin: 0 auto 4px; } /* logo-ticket.png: negro puro, sin grises para la térmica */
-  .gracias { font-size: 17px; font-weight: 900; letter-spacing: 0.5px; margin-top: 6px; }
+  .gracias { font-size: 16px; font-weight: 700; margin-top: 6px; }
   .titulo { font-weight: 700; font-size: 14px; margin: 6px 0 4px; letter-spacing: 2px; }
   .peq { font-size: 11px; }
   .grande { font-size: 22px; font-weight: 700; }
   .fila { display: flex; justify-content: space-between; gap: 8px; }
   .fila span:last-child { white-space: nowrap; }
-  .total { font-size: 18px; font-weight: 900; margin-top: 4px; }
+  .total { font-size: 18px; font-weight: 700; margin-top: 4px; }
   .propina { margin: 8px 0 4px; font-weight: 700; }
   .item { font-size: 16px; margin: 4px 0; }
   .nota { font-size: 13px; padding-left: 14px; }
-  hr { border: 0; border-top: 2px dashed #000; margin: 6px 0; }
+  hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
   p { margin: 8px 0 0; }
   .regla { border: 2px solid #000; padding: 6px 0; text-align: center; font-weight: 700; }`;
 
