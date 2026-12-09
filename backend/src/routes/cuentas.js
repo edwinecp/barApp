@@ -59,25 +59,22 @@ async function cuentaAbierta(db, id) {
   return rows[0];
 }
 
-// POST /api/cuentas  { mesa_id, items }  o  { salon_id, nombre_cliente, items }
+// POST /api/cuentas  { mesa_id, nombre_cliente?, items }  — siempre en una mesa que ya existe
 // La cuenta nace con su primer pedido: tocar una mesa y no pedir nada no la ocupa.
 router.post('/', atienden, async (req, res) => {
-  const { mesa_id, salon_id } = req.body ?? {};
+  const { mesa_id } = req.body ?? {};
   const nombre = req.body?.nombre_cliente?.trim() || null;
   const items = leerItems(req.body);
-  if (!mesa_id && (!nombre || !salon_id)) throw httpError(400, 'Indica el nombre del cliente');
+  if (!mesa_id) throw httpError(400, 'Elige la mesa');
 
   const id = await tx(async (db) => {
-    let salonId = salon_id;
-    if (mesa_id) {
-      const { rows } = await db.query(
-        `SELECT m.salon_id FROM mesas m JOIN salones s ON s.id = m.salon_id
-         WHERE m.id = $1 AND m.activa AND s.activo`,
-        [mesa_id],
-      );
-      if (!rows[0]) throw httpError(400, 'La mesa no está disponible');
-      salonId = rows[0].salon_id;
-    }
+    const { rows } = await db.query(
+      `SELECT m.salon_id FROM mesas m JOIN salones s ON s.id = m.salon_id
+       WHERE m.id = $1 AND m.activa AND s.activo`,
+      [mesa_id],
+    );
+    if (!rows[0]) throw httpError(400, 'La mesa no está disponible');
+    const salonId = rows[0].salon_id;
     // La cuenta queda en el turno abierto. FOR SHARE: si en este instante están cerrando la caja,
     // espera; y si la cerraron, no encuentra turno y no abre la cuenta.
     let cuenta = (
@@ -86,10 +83,10 @@ router.post('/', atienden, async (req, res) => {
          SELECT $1, $2, $3, $4, t.id FROM turnos t WHERE t.cerrado_en IS NULL FOR SHARE
          ON CONFLICT (mesa_id) WHERE mesa_id IS NOT NULL AND estado IN ('abierta','por_cobrar') DO NOTHING
          RETURNING id`,
-        [salonId, mesa_id || null, nombre, req.user.id],
+        [salonId, mesa_id, nombre, req.user.id],
       )
     ).rows[0];
-    if (!cuenta && mesa_id) {
+    if (!cuenta) {
       // Otro mesero abrió la mesa mientras se tomaba este pedido: se suma a esa cuenta
       cuenta = (await db.query("SELECT id FROM cuentas WHERE mesa_id = $1 AND estado IN ('abierta','por_cobrar')", [mesa_id])).rows[0];
     }

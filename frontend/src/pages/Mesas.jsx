@@ -17,6 +17,7 @@ export default function Mesas() {
   const [error, setError] = useState('');
   const [nombreCliente, setNombreCliente] = useState('');
   const [mostrarNombre, setMostrarNombre] = useState(false);
+  const [mesaNombre, setMesaNombre] = useState(''); // id de la mesa libre a la que va el nombre
   const [, setReloj] = useState(0);
   const [turno, setTurno] = useState(undefined); // undefined = cargando, null = caja cerrada
   const [alertas, setAlertas] = useState([]); // stock bajo el mínimo (solo admin y cajero)
@@ -51,6 +52,7 @@ export default function Mesas() {
   const salon = visibles.find((s) => s.id === salonId) || visibles[0];
   const todas = visibles.flatMap((s) => s.mesas.filter((m) => m.activa));
   const ocupadas = todas.filter((m) => m.cuenta_id).length;
+  const libres = salon?.mesas.filter((m) => m.activa && !m.cuenta_id) ?? [];
 
   function elegirSalon(id) {
     setSalonId(id);
@@ -73,9 +75,11 @@ export default function Mesas() {
     else cuentaNueva({ mesa_id: mesa.id, mesa_nombre: mesa.nombre });
   }
 
+  // El nombre del cliente siempre va en una mesa que ya existe: no se crean cuentas sueltas
   function abrirANombre(e) {
     e.preventDefault();
-    cuentaNueva({ nombre_cliente: nombreCliente.trim() });
+    const mesa = libres.find((m) => m.id === Number(mesaNombre));
+    if (mesa) cuentaNueva({ mesa_id: mesa.id, mesa_nombre: mesa.nombre, nombre_cliente: nombreCliente.trim() });
   }
 
   function salir() {
@@ -232,6 +236,13 @@ export default function Mesas() {
       <div className="pie">
         {mostrarNombre ? (
           <form className="fila" onSubmit={abrirANombre}>
+            <label className="oculto" htmlFor="mesa-cliente">Mesa</label>
+            <select id="mesa-cliente" className="campo" value={mesaNombre} onChange={(e) => setMesaNombre(e.target.value)}>
+              <option value="">Mesa…</option>
+              {libres.map((m) => (
+                <option key={m.id} value={m.id}>{m.nombre}</option>
+              ))}
+            </select>
             <label className="oculto" htmlFor="cliente">Nombre del cliente</label>
             <input
               id="cliente"
@@ -241,13 +252,13 @@ export default function Mesas() {
               onChange={(e) => setNombreCliente(e.target.value)}
               autoFocus
             />
-            <button className="boton principal" disabled={!nombreCliente.trim()}>
+            <button className="boton principal" disabled={!nombreCliente.trim() || !mesaNombre}>
               Abrir
             </button>
           </form>
         ) : (
-          <button className="boton borde ancho" onClick={() => setMostrarNombre(true)} disabled={!salon}>
-            + Cuenta sin mesa, a nombre ({salon?.nombre})
+          <button className="boton borde ancho" onClick={() => setMostrarNombre(true)} disabled={!libres.length}>
+            + Mesa a nombre de un cliente ({salon?.nombre})
           </button>
         )}
         {puede('admin', 'cajero') && (
