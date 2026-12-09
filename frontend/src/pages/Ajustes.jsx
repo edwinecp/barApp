@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { FormaDePago } from './Liquidacion.jsx';
+import { imprimir, prueba } from '../imprimir.js';
 
 export default function Ajustes() {
   const [f, setF] = useState(null);
@@ -72,6 +73,11 @@ export default function Ajustes() {
           <button className="boton principal ancho">Guardar</button>
         </form>
       )}
+      <section className="tarjeta">
+        <div className="negrita grande-texto">Impresora de tickets</div>
+        <p className="tenue pequeno">Imprime un ticket de prueba (no crea ventas) para revisar el ancho del papel, las tildes y el corte.</p>
+        <button type="button" className="boton borde ancho" onClick={() => imprimir(prueba())}>Imprimir ticket de prueba</button>
+      </section>
       {error && <p className="error" role="alert">{error}</p>}
       {mensaje && <p className="verde negrita" role="status">{mensaje}</p>}
     </main>

@@ -47,6 +47,24 @@ export function precuenta(cuenta, propina = Math.round((cuenta.total * 0.1) / 10
     <p class="centro peq">Este documento no es una factura.<br>¡Gracias por tu visita!</p>`;
 }
 
+// Ticket para calibrar la impresora sin crear ventas: ancho, márgenes, tildes y corte
+export function prueba() {
+  return `
+    ${ENCABEZADO}
+    <div class="centro titulo">PRUEBA DE IMPRESIÓN</div>
+    <div>${fecha()}</div>
+    <hr>
+    <div class="regla">ANCHO DEL PAPEL</div>
+    <div class="peq">El recuadro debe verse con sus 4 bordes</div>
+    <hr>
+    ${fila('2 Águila Light', valor(12000))}
+    ${fila('1 Buchanan’s Deluxe 750 con nombre largo', valor(300000))}
+    ${fila('Ñ á é í ó ú ü ¿? ¡!', valor(0))}
+    <hr>
+    ${fila('TOTAL', valor(312000), 'total')}
+    <p class="centro peq">Si esta línea sale completa y el papel<br>se corta debajo, la impresora quedó bien.</p>`;
+}
+
 // Comanda para la barra: grande y sin precios
 export function comanda(grupo) {
   const lineas = grupo.items
@@ -78,7 +96,8 @@ const ESTILO = `
   .item { font-size: 16px; margin: 4px 0; }
   .nota { font-size: 13px; padding-left: 14px; }
   hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
-  p { margin: 8px 0 0; }`;
+  p { margin: 8px 0 0; }
+  .regla { border: 2px solid #000; padding: 6px 0; text-align: center; font-weight: 700; }`;
 
 // Imprime un ticket con el diálogo del navegador (ahí se elige la impresora térmica)
 export function imprimir(cuerpo) {
