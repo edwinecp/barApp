@@ -1,4 +1,5 @@
-// Tickets para impresora térmica de 80 mm, impresos desde el navegador.
+// Tickets para impresora térmica de papel 80 mm, impresos desde el navegador.
+// La DIG-E2001 imprime solo 72 mm de ancho (576 puntos): el ticket se arma a ese ancho para que no corte el borde.
 // Se arman como HTML aparte (iframe oculto) para que no hereden el tema oscuro de la app.
 
 const pesos = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 });
@@ -18,7 +19,7 @@ const fila = (izq, der, clase = '') => `<div class="fila ${clase}"><span>${izq}<
 
 // Precuenta para el cliente (no es factura). propina: la sugerida que se muestra (10 % si no se indica)
 export function precuenta(cuenta, propina = Math.round((cuenta.total * 0.1) / 100) * 100) {
-  const destino = cuenta.mesa_nombre ? `Mesa ${cuenta.mesa_nombre}` : cuenta.nombre_cliente;
+  const destino = cuenta.mesa_nombre ? [`Mesa ${cuenta.mesa_nombre}`, cuenta.nombre_cliente].filter(Boolean).join(' · ') : cuenta.nombre_cliente;
   const items = cuenta.items.filter((i) => i.estado !== 'anulado');
   const lineas = items
     .map((i) => {
@@ -81,9 +82,9 @@ export function comanda(grupo) {
 }
 
 const ESTILO = `
-  @page { size: 80mm auto; margin: 0; }
+  @page { size: 72mm auto; margin: 0; }
   * { box-sizing: border-box; }
-  body { width: 80mm; margin: 0; padding: 3mm 4mm 8mm; font: 12px/1.35 'Courier New', monospace; color: #000; background: #fff; }
+  body { width: 72mm; margin: 0; padding: 2mm 1.5mm 8mm; font: 12px/1.35 'Courier New', monospace; color: #000; background: #fff; }
   .centro { text-align: center; }
   .marca { font: 900 22px/1.1 Arial, sans-serif; letter-spacing: 3px; }
   .titulo { font-weight: 700; font-size: 14px; margin: 6px 0 4px; letter-spacing: 2px; }
