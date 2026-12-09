@@ -108,7 +108,7 @@ cd frontend && npm test    # tickets de impresión
 
 - Impresora térmica DIG-E2001 (driver *GP-80 Series*), papel de 80 mm. Al imprimir: márgenes **Ninguno**, escala 100.
 - El cajón monedero va con RJ11 al puerto **DK** de la impresora. Se abre solo al cobrar con efectivo y con **Caja → Abrir cajón**.
-- Para eso, en el PC de caja: clic derecho en `caja-pc/instalar.ps1` → *Ejecutar con PowerShell* (una sola vez; queda arrancando con Windows).
+- Para eso, en el PC de caja: doble clic en `caja-pc/instalar.bat` (una sola vez; queda arrancando con Windows). Para validar: abrir http://localhost:9555/abrir en ese PC debe dar 404, no "conexión rechazada".
   La primera vez Chrome pide permiso para acceder a la red local: **Permitir**.
 
 ## Una noche
