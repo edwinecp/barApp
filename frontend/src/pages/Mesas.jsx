@@ -109,6 +109,11 @@ export default function Mesas() {
                 Inventario
               </button>
             )}
+            {puede('cajero') && (
+              <button className="enlace ambar" onClick={() => navigate('/admin/liquidacion')}>
+                Liquidar
+              </button>
+            )}
             {puede('mesero') && (
               <button className="enlace ambar" onClick={() => navigate('/mis-propinas')}>
                 Mis propinas
@@ -197,6 +202,7 @@ export default function Mesas() {
               </span>
               {m.cuenta_id ? (
                 <span>
+                  {m.nombre_cliente && <small className="cliente">{m.nombre_cliente}</small>}
                   <strong>{dinero(m.total)}</strong>
                   <small>{tiempo(minutosDesde(m.abierta_en))}</small>
                 </span>
@@ -241,7 +247,7 @@ export default function Mesas() {
           </form>
         ) : (
           <button className="boton borde ancho" onClick={() => setMostrarNombre(true)} disabled={!salon}>
-            + Cuenta a nombre ({salon?.nombre})
+            + Cuenta sin mesa, a nombre ({salon?.nombre})
           </button>
         )}
         {puede('admin', 'cajero') && (

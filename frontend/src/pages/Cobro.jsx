@@ -142,7 +142,7 @@ export default function Cobro() {
     );
   }
 
-  const destino = cuenta.mesa_nombre ? `Mesa ${cuenta.mesa_nombre}` : cuenta.nombre_cliente;
+  const destino = cuenta.mesa_nombre ? [`Mesa ${cuenta.mesa_nombre}`, cuenta.nombre_cliente].filter(Boolean).join(' · ') : cuenta.nombre_cliente;
   const items = cuenta.items.filter((i) => i.estado !== 'anulado');
   const cerrada = !['abierta', 'por_cobrar'].includes(cuenta.estado);
 

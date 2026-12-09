@@ -165,7 +165,7 @@ export default function App() {
       <Route
         path="/admin/liquidacion"
         element={
-          <Protegida roles={['admin']}>
+          <Protegida roles={['admin', 'cajero']}>
             <Liquidacion />
           </Protegida>
         }

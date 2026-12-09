@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { useEvento } from '../tiempoReal.js';
+import { puede } from '../sesion.js';
 import { dinero, fechaCorta, nocheDe, sumarDias } from '../formato.js';
 
 // Pago de los meseros por noche: % de sus ventas o valor fijo, más sus propinas
@@ -46,7 +47,7 @@ export default function Liquidacion() {
   return (
     <main className="pantalla">
       <header className="encabezado">
-        <Link to="/admin" className="redondo" aria-label="Volver al menú de admin">‹</Link>
+        <Link to={puede('admin') ? '/admin' : '/mesas'} className="redondo" aria-label="Volver">‹</Link>
         <div>
           <h1 className="titulo">Liquidar meseros</h1>
           {datos && <p className="subtitulo">Noche del {fechaCorta(datos.noche)}</p>}

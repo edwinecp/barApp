@@ -100,6 +100,7 @@ hr { border: 0; border-top: 1px solid #2e2823; margin: 6px 0; }
 .mesa small { font-size: 11px; color: #c9bfb3; }
 .mesa-nombre { font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 6px; overflow: hidden; }
 .mesa-nombre.pequeno { font-size: 15px; }
+.mesa small.cliente { display: block; color: var(--ambar); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mesa-nombre em { font-style: normal; font-size: 10px; color: var(--rojo); }
 
 /* ---------- Pedido ---------- */

@@ -94,6 +94,19 @@ export default function Pedido() {
     }
   }
 
+  // El nombre va en la misma mesa (no abre otra). En una cuenta nueva se guarda al enviar el primer pedido.
+  async function ponerNombre() {
+    const nombre = window.prompt('Nombre del cliente (vacío para quitarlo)', cuenta.nombre_cliente ?? '');
+    if (nombre === null) return;
+    if (nueva) return setCuenta({ ...cuenta, nombre_cliente: nombre.trim() || null });
+    try {
+      const { data } = await api.put(`/cuentas/${id}/nombre`, { nombre_cliente: nombre });
+      setCuenta(data);
+    } catch (e) {
+      setError(mensajeError(e));
+    }
+  }
+
   async function pedirCuenta() {
     try {
       await api.post(`/cuentas/${id}/pedir-cuenta`);
@@ -119,7 +132,7 @@ export default function Pedido() {
   // En 2x1 se cobra la mitad (redondeando hacia arriba), igual que hace el servidor
   const totalLinea = (x) => (x.dos ? Math.ceil(x.cantidad / 2) : x.cantidad) * x.precio;
   const totalNuevos = nuevos.reduce((s, x) => s + totalLinea(x), 0);
-  const destino = cuenta.mesa_nombre ? `Mesa ${cuenta.mesa_nombre}` : cuenta.nombre_cliente;
+  const destino = cuenta.mesa_nombre ? [`Mesa ${cuenta.mesa_nombre}`, cuenta.nombre_cliente].filter(Boolean).join(' · ') : cuenta.nombre_cliente;
 
   return (
     <main className="pantalla">
@@ -132,6 +145,14 @@ export default function Pedido() {
           <div className="tenue pequeno">
             {cuenta.salon_nombre} ·{' '}
             {nueva ? 'se abre al enviar el pedido' : `abierta hace ${tiempo(minutosDesde(cuenta.abierta_en))} · ${cuenta.mesero_nombre}`}
+            {cuenta.mesa_id && !cerrada && (
+              <>
+                {' · '}
+                <button className="enlace ambar" onClick={ponerNombre}>
+                  {cuenta.nombre_cliente ? 'Cambiar nombre' : '+ Nombre del cliente'}
+                </button>
+              </>
+            )}
           </div>
         </div>
         {hayPromo && <span className="etiqueta promo">HAPPY HOUR</span>}

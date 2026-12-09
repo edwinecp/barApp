@@ -6,7 +6,8 @@ import { pagoMesero } from '../liquidacion.js';
 import { validarPago } from './configuracion.js';
 
 const router = Router();
-const soloAdmin = auth(['admin']);
+// El cajero liquida cada noche al cerrar; las anulaciones quedan con motivo y usuario
+const liquidan = auth(['admin', 'cajero']);
 
 function validarNoche(noche) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(noche ?? '')) throw httpError(400, 'Elige la noche');
@@ -39,14 +40,14 @@ async function cargarNoche(noche, db = { query }) {
 }
 
 // GET /api/liquidaciones?noche=YYYY-MM-DD  (sin noche: la última en que se abrió la caja)
-router.get('/', soloAdmin, async (req, res) => {
+router.get('/', liquidan, async (req, res) => {
   const ultima = `SELECT COALESCE(max(${NOCHE}), ${nocheDe('now()')}) AS noche FROM turnos t`;
   res.json(await cargarNoche(req.query.noche ? validarNoche(req.query.noche) : (await query(ultima)).rows[0].noche));
 });
 
 // POST /api/liquidaciones  { noche, usuario_id, tipo: 'porcentaje'|'fijo', valor }
 // Ventas y propinas las calcula el servidor y quedan congeladas.
-router.post('/', soloAdmin, async (req, res) => {
+router.post('/', liquidan, async (req, res) => {
   const { usuario_id, tipo } = req.body ?? {};
   const noche = validarNoche(req.body?.noche);
   const valor = validarPago(tipo, req.body?.valor);
@@ -69,7 +70,7 @@ router.post('/', soloAdmin, async (req, res) => {
 });
 
 // POST /api/liquidaciones/:id/anular  { motivo } → se puede volver a liquidar
-router.post('/:id/anular', soloAdmin, async (req, res) => {
+router.post('/:id/anular', liquidan, async (req, res) => {
   const motivo = req.body?.motivo?.trim();
   if (!motivo) throw httpError(400, 'Escribe el motivo');
   const { rows } = await query(

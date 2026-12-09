@@ -174,6 +174,19 @@ router.post('/:id/items', atienden, async (req, res) => {
   res.status(201).json(await cargarCuenta(req.params.id));
 });
 
+// PUT /api/cuentas/:id/nombre  { nombre_cliente }  → el nombre del cliente en la misma mesa (vacío lo quita)
+router.put('/:id/nombre', atienden, async (req, res) => {
+  const nombre = req.body?.nombre_cliente?.trim().slice(0, 40) || null;
+  await tx(async (db) => {
+    const c = await cuentaAbierta(db, req.params.id);
+    const { rows } = await db.query('SELECT mesa_id FROM cuentas WHERE id = $1', [c.id]);
+    if (!rows[0].mesa_id && !nombre) throw httpError(400, 'Una cuenta sin mesa necesita el nombre del cliente');
+    await db.query('UPDATE cuentas SET nombre_cliente = $2 WHERE id = $1', [c.id, nombre]);
+  });
+  avisar(req, 'mesas:update');
+  res.json(await cargarCuenta(req.params.id));
+});
+
 // POST /api/cuentas/:id/pedir-cuenta
 router.post('/:id/pedir-cuenta', atienden, async (req, res) => {
   await tx(async (db) => {
