@@ -125,7 +125,8 @@ export default function Pedido() {
     );
   }
 
-  const cerrada = !['abierta', 'por_cobrar'].includes(cuenta.estado);
+  // Pedida la cuenta, el mesero ya no puede agregar (el servidor también lo impide)
+  const cerrada = cuenta.estado === 'por_cobrar' ? !puede('admin', 'cajero') : cuenta.estado !== 'abierta';
   const buscando = buscar.trim() !== '';
   const productos = buscando ? buscarProductos(carta, buscar) : (carta.find((c) => c.id === categoriaId)?.productos ?? []);
   const hayPromo = carta.some((c) => c.productos.some((p) => p.promo));
@@ -165,7 +166,13 @@ export default function Pedido() {
       </header>
 
       {error && <p className="error" role="alert">{error}</p>}
-      {cerrada && <p className="aviso">Esta cuenta ya está cerrada ({cuenta.estado}).</p>}
+      {cerrada && (
+        <p className="aviso">
+          {cuenta.estado === 'por_cobrar'
+            ? 'Ya pidieron la cuenta: la mesa está bloqueada hasta que caja cobre.'
+            : `Esta cuenta ya está cerrada (${cuenta.estado}).`}
+        </p>
+      )}
 
       {!cerrada && (
         <>

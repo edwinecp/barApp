@@ -91,7 +91,7 @@ router.post('/', atienden, async (req, res) => {
       cuenta = (await db.query("SELECT id FROM cuentas WHERE mesa_id = $1 AND estado IN ('abierta','por_cobrar')", [mesa_id])).rows[0];
     }
     if (!cuenta) throw httpError(400, 'La caja no está abierta');
-    await agregarItems(db, cuenta.id, items, req.user.id);
+    await agregarItems(db, cuenta.id, items, req.user.id, req.user.rol);
     // Si la mesa estaba reservada para esta hora, el cliente llegó
     if (mesa_id) {
       await db.query(
@@ -141,8 +141,10 @@ function leerItems(body) {
 }
 
 // Agrega una ronda a una cuenta abierta (dentro de una transacción)
-async function agregarItems(db, cuentaId, items, usuario) {
-  await cuentaAbierta(db, cuentaId);
+async function agregarItems(db, cuentaId, items, usuario, rol) {
+  const { estado } = await cuentaAbierta(db, cuentaId);
+  // Pedida la cuenta, la mesa queda bloqueada para el mesero; solo caja puede agregar (y la reabre)
+  if (estado === 'por_cobrar' && rol === 'mesero') throw httpError(400, 'Ya pidieron la cuenta de esta mesa: no se pueden agregar más pedidos');
   const promos = await promosVigentes(db); // el precio lo decide el servidor, con la hora del bar
   for (const it of items) {
     const cantidad = parseInt(it.cantidad, 10);
@@ -159,14 +161,14 @@ async function agregarItems(db, cuentaId, items, usuario) {
       await venderLinea(db, { ...linea, nota, cantidad: cantidad - pagan, precio: 0, promoId: promo.id });
     }
   }
-  // Si habían pedido la cuenta y piden otra ronda, vuelve a quedar abierta
+  // Si caja agrega otra ronda después de pedir la cuenta, vuelve a quedar abierta
   await db.query("UPDATE cuentas SET estado = 'abierta' WHERE id = $1", [cuentaId]);
 }
 
 // POST /api/cuentas/:id/items  { items: [{ producto_id, cantidad, nota }] }
 router.post('/:id/items', atienden, async (req, res) => {
   const items = leerItems(req.body);
-  await tx((db) => agregarItems(db, req.params.id, items, req.user.id));
+  await tx((db) => agregarItems(db, req.params.id, items, req.user.id, req.user.rol));
   avisar(req, 'mesas:update', 'barra:update');
   res.status(201).json(await cargarCuenta(req.params.id));
 });
