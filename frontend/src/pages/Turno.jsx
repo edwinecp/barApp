@@ -5,6 +5,7 @@ import { useEvento } from '../tiempoReal.js';
 import { dinero, nombreMetodo } from '../formato.js';
 import { puede } from '../sesion.js';
 import Conteo from './Conteo.jsx';
+import { abrirCajon } from '../cajon.js';
 
 const hora = (f) => new Date(f).toLocaleString('es-CO', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 
@@ -41,6 +42,12 @@ export default function Turno() {
             Caja{' '}
             <button className="enlace ambar pequeno" onClick={() => navigate('/admin/reportes')}>
               Reportes
+            </button>{' '}
+            <button
+              className="enlace ambar pequeno"
+              onClick={async () => setError((await abrirCajon()) ? '' : 'No se pudo abrir el cajón: solo funciona en el PC de caja con el servicio del cajón encendido.')}
+            >
+              Abrir cajón
             </button>
           </h1>
           <p className="subtitulo">

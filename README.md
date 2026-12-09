@@ -104,6 +104,13 @@ cd frontend && npm test    # tickets de impresión
 4. **Admin → Códigos QR**: pon la dirección con la que los celulares abren la app e imprime un QR por mesa.
 5. **Admin → Promociones**: crea el happy hour (precio especial, % o 2x1, por días y horas).
 
+## Impresora y cajón (PC de caja)
+
+- Impresora térmica DIG-E2001 (driver *GP-80 Series*), papel de 80 mm. Al imprimir: márgenes **Ninguno**, escala 100.
+- El cajón monedero va con RJ11 al puerto **DK** de la impresora. Se abre solo al cobrar con efectivo y con **Caja → Abrir cajón**.
+- Para eso, en el PC de caja: clic derecho en `caja-pc/instalar.ps1` → *Ejecutar con PowerShell* (una sola vez; queda arrancando con Windows).
+  La primera vez Chrome pide permiso para acceder a la red local: **Permitir**.
+
 ## Una noche
 
 1. La cajera (2222) entra a **Caja** y abre el turno. Si hay base fija (**Admin → Ajustes**) abre siempre con esa; si no,

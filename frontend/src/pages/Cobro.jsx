@@ -4,6 +4,7 @@ import api, { mensajeError } from '../api.js';
 import { getUsuario } from '../sesion.js';
 import { dinero, METODOS, nombreMetodo } from '../formato.js';
 import { imprimir, precuenta } from '../imprimir.js';
+import { abrirCajon } from '../cajon.js';
 
 export default function Cobro() {
   const { id } = useParams();
@@ -128,10 +129,9 @@ export default function Cobro() {
     setCobrando(true);
     setError('');
     try {
-      await api.post(`/cuentas/${id}/pagar`, {
-        propina,
-        pagos: pagos.filter((p) => Number(p.monto) > 0).map((p) => ({ metodo: p.metodo, monto: Number(p.monto) })),
-      });
+      const validos = pagos.filter((p) => Number(p.monto) > 0).map((p) => ({ metodo: p.metodo, monto: Number(p.monto) }));
+      await api.post(`/cuentas/${id}/pagar`, { propina, pagos: validos });
+      if (validos.some((p) => p.metodo === 'efectivo')) abrirCajon(); // con Nequi, tarjeta, etc. no se abre
       navigate('/mesas', { replace: true });
     } catch (e) {
       setError(mensajeError(e));
