@@ -9,8 +9,7 @@ const fecha = (d = new Date()) => d.toLocaleString('es-CO', { dateStyle: 'short'
 
 const ENCABEZADO = `
   <div class="centro">
-    <div class="marca">URUMITA</div>
-    <div>BOUTIQUE DE LICORES</div>
+    <img class="logo" src="/logo-ticket.png" alt="URUMITA · Boutique de licores">
     <div class="peq">CLL 39 N 20-204 · San José · @urumitabq</div>
     <div class="peq">Reservas 300 521 5124</div>
   </div>`;
@@ -45,7 +44,8 @@ export function precuenta(cuenta, propina = Math.round((cuenta.total * 0.1) / 10
     <div class="propina">¿Acepta pagar propina por el servicio recibido?<br>SÍ ( )&nbsp;&nbsp;&nbsp;NO ( )</div>
     <div>Otro valor: $__________</div>
     <p class="peq">Por disposición de la Superintendencia de Industria y Comercio se informa que en este establecimiento la propina es sugerida y corresponde al 10% del valor de la cuenta. Usted puede aceptarla, rechazarla o modificarla según su valoración del servicio. Si no desea pagarla, haga caso omiso de ella; si desea dejar un valor diferente, indíquelo arriba.</p>` : ''}
-    <p class="centro peq">Este documento no es una factura.<br>¡Gracias por tu visita!</p>`;
+    <p class="centro peq">Este documento no es una factura.</p>
+    <div class="centro gracias">¡Gracias por tu visita!</div>`;
 }
 
 // Ticket para calibrar la impresora sin crear ventas: ancho, márgenes, tildes y corte
@@ -86,7 +86,8 @@ const ESTILO = `
   * { box-sizing: border-box; }
   body { width: 72mm; margin: 0; padding: 2mm 1.5mm 8mm; font: 12px/1.35 'Courier New', monospace; color: #000; background: #fff; }
   .centro { text-align: center; }
-  .marca { font: 900 22px/1.1 Arial, sans-serif; letter-spacing: 3px; }
+  .logo { display: block; width: 58mm; margin: 0 auto 4px; } /* logo-ticket.png: negro puro, sin grises para la térmica */
+  .gracias { font-size: 15px; font-weight: 700; letter-spacing: 1px; margin-top: 6px; }
   .titulo { font-weight: 700; font-size: 14px; margin: 6px 0 4px; letter-spacing: 2px; }
   .peq { font-size: 10px; }
   .grande { font-size: 22px; font-weight: 700; }
@@ -112,10 +113,12 @@ export function imprimir(cuerpo) {
   doc.close();
   const quitar = () => setTimeout(() => marco.remove(), 500);
   marco.contentWindow.addEventListener('afterprint', quitar);
-  setTimeout(() => {
+  // Imprime cuando el logo ya cargó; si falla o tarda más de 3 s, imprime igual
+  const listas = [...doc.images].map((img) => (img.complete ? null : new Promise((ok) => { img.onload = img.onerror = ok; })));
+  Promise.race([Promise.all(listas), new Promise((ok) => setTimeout(ok, 3000))]).then(() => {
     if (!marco.contentWindow) return; // ya lo quitaron
     marco.contentWindow.focus();
     marco.contentWindow.print();
     setTimeout(() => marco.isConnected && marco.remove(), 60000); // por si el navegador no avisa afterprint
-  }, 50);
+  });
 }
