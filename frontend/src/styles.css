@@ -263,3 +263,9 @@ input[type='number']::-webkit-inner-spin-button, input[type='number']::-webkit-o
 
 /* Paginador de listas largas */
 .paginador { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+
+/* Pedido listo en barra: aviso para el mesero */
+.mesa-nombre em.listo { color: var(--verde); }
+.aviso-listo { display: grid; gap: 8px; border: 1px solid var(--verde); }
+.aviso-listo .listos { margin-top: 0; gap: 8px; }
+.aviso-listo .chip { min-height: 44px; text-align: left; }

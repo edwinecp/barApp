@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { useEvento } from '../tiempoReal.js';
@@ -21,6 +21,8 @@ export default function Mesas() {
   const [, setReloj] = useState(0);
   const [turno, setTurno] = useState(undefined); // undefined = cargando, null = caja cerrada
   const [alertas, setAlertas] = useState([]); // stock bajo el mínimo (solo admin y cajero)
+  const [listos, setListos] = useState([]); // pedidos que la barra ya preparó y falta llevar
+  const vistos = useRef(null);
   const navigate = useNavigate();
   const usuario = getUsuario();
 
@@ -46,12 +48,36 @@ export default function Mesas() {
     return () => clearInterval(t);
   }, [cargar]);
   useEvento('mesas:update', cargar);
+
+  const cargarListos = useCallback(async () => {
+    try {
+      const { data } = await api.get('/barra');
+      const nuevos = data.listos.filter((g) => vistos.current && !vistos.current.has(g.cuenta_id));
+      if (nuevos.length) navigator.vibrate?.([200, 100, 200]); // avisa en el celular del mesero
+      vistos.current = new Set(data.listos.map((g) => g.cuenta_id));
+      setListos(data.listos);
+    } catch (e) {
+      setError(mensajeError(e));
+    }
+  }, []);
+  useEffect(() => { cargarListos(); }, [cargarListos]);
+  useEvento('barra:update', cargarListos);
+
+  async function entregado(g) {
+    try {
+      await api.post('/barra/entregado', { ids: g.items.map((i) => i.id) });
+      cargarListos();
+    } catch (e) {
+      setError(mensajeError(e));
+    }
+  }
   useEvento('turno:update', cargar);
 
   const visibles = salones.filter((s) => s.activo);
   const salon = visibles.find((s) => s.id === salonId) || visibles[0];
   const todas = visibles.flatMap((s) => s.mesas.filter((m) => m.activa));
   const ocupadas = todas.filter((m) => m.cuenta_id).length;
+  const conListo = new Set(listos.map((g) => g.cuenta_id));
   const libres = salon?.mesas.filter((m) => m.activa && !m.cuenta_id) ?? [];
 
   function elegirSalon(id) {
@@ -176,6 +202,19 @@ export default function Mesas() {
         </div>
       )}
 
+      {listos.length > 0 && (
+        <div className="aviso aviso-listo" role="status">
+          <strong>🔔 Listo para llevar</strong>
+          <div className="listos">
+            {listos.map((g) => (
+              <button key={g.cuenta_id} className="chip verde" onClick={() => entregado(g)} title="Marcar como entregado">
+                {g.destino} · {g.items.map((i) => `${i.cantidad}× ${i.producto}`).join(', ')} · Entregado ✓
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {alertas.length > 0 && (
         <div className="aviso aviso-stock" role="status">
           <span>
@@ -203,6 +242,7 @@ export default function Mesas() {
               <span className="mesa-nombre">
                 {m.nombre}
                 {m.cuenta_estado === 'por_cobrar' && <em>CUENTA</em>}
+                {conListo.has(m.cuenta_id) && <em className="listo">🔔 LISTO</em>}
               </span>
               {m.cuenta_id ? (
                 <span>
