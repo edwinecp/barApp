@@ -17,7 +17,7 @@ const cuenta = {
 
 test('escapa HTML en nombres y notas', () => {
   assert.equal(esc('<script>"x"&\'y\''), '&lt;script&gt;&quot;x&quot;&amp;&#39;y&#39;');
-  assert.ok(!precuenta(cuenta).includes('<b>'));
+  assert.ok(precuenta(cuenta).includes('Águila &lt;b&gt;') && !precuenta(cuenta).includes('Águila <b>'));
   assert.ok(comanda({ destino: 'M1', salon: 'VIP', desde: new Date().toISOString(), items: [{ cantidad: 1, producto: 'x', nota: '<img>' }] }).includes('&lt;img&gt;'));
 });
 
@@ -32,6 +32,9 @@ test('precuenta: totales, descuento, propina 10 % redondeada, sin anulados', () 
   assert.ok(t.includes('(2x1)') && t.includes('(cortesía)'));
   assert.ok(!t.includes('Anulado'));
   assert.ok(t.includes('no es una factura'));
+  assert.ok(t.includes('>CUENTA<') && !t.includes('PRECUENTA'));
+  assert.ok(t.includes('<b>Und</b><b>Descripción</b><b>Valor</b>'));
+  assert.ok(t.includes('<span>1</span><span>Black Label</span><span>$270.000</span>'));
 });
 
 test('precuenta sin propina', () => {

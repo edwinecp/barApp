@@ -16,24 +16,24 @@ const ENCABEZADO = `
 
 const fila = (izq, der, clase = '') => `<div class="fila ${clase}"><span>${izq}</span><span>${der}</span></div>`;
 
-// Precuenta para el cliente (no es factura). propina: la sugerida que se muestra (10 % si no se indica)
+// Cuenta para el cliente (antes "precuenta"; no es factura). propina: la sugerida que se muestra (10 % si no se indica)
 export function precuenta(cuenta, propina = Math.round((cuenta.total * 0.1) / 100) * 100) {
   const destino = cuenta.mesa_nombre ? [`Mesa ${cuenta.mesa_nombre}`, cuenta.nombre_cliente].filter(Boolean).join(' · ') : cuenta.nombre_cliente;
   const items = cuenta.items.filter((i) => i.estado !== 'anulado');
   const lineas = items
     .map((i) => {
       const extra = i.cortesia_motivo ? ' (cortesía)' : i.nota === '2x1' || i.nota?.endsWith('· 2x1') ? ' (2x1)' : '';
-      return fila(`${i.cantidad} ${esc(i.nombre)}${extra}`, valor(i.cantidad * i.precio_unit));
+      return `<span>${i.cantidad}</span><span>${esc(i.nombre)}${extra}</span><span>${valor(i.cantidad * i.precio_unit)}</span>`;
     })
     .join('');
   return `
     ${ENCABEZADO}
-    <div class="centro titulo">PRECUENTA</div>
+    <div class="centro titulo">CUENTA</div>
     <div class="fuerte">${esc(destino)} · ${esc(cuenta.salon_nombre)}</div>
     <div>Atendió: ${esc(cuenta.mesero_nombre ?? '')}</div>
     <div>${fecha()}</div>
     <hr>
-    ${lineas}
+    <div class="detalle"><b>Und</b><b>Descripción</b><b>Valor</b>${lineas}</div>
     <hr>
     ${cuenta.descuento ? fila('Consumo', valor(cuenta.subtotal)) + fila(`Descuento${cuenta.descuento_tipo === 'porcentaje' ? ` ${cuenta.descuento_valor}%` : ''}`, `-${valor(cuenta.descuento)}`) : ''}
     ${fila('TOTAL', valor(cuenta.total), 'total')}
@@ -96,6 +96,10 @@ const ESTILO = `
   .grande { font-size: 22px; font-weight: 700; }
   .fila { display: flex; justify-content: space-between; gap: 8px; }
   .fila span:last-child { white-space: nowrap; }
+  /* Detalle de la cuenta en columnas: Und | Descripción | Valor */
+  .detalle { display: grid; grid-template-columns: 4ch 1fr auto; column-gap: 6px; row-gap: 2px; }
+  .detalle b { border-bottom: 1px solid #000; padding-bottom: 2px; margin-bottom: 2px; }
+  .detalle > :nth-child(3n) { text-align: right; white-space: nowrap; }
   .total { font-size: 18px; font-weight: 700; margin-top: 4px; }
   .propina { margin: 8px 0 4px; font-weight: 700; }
   .item { font-size: 16px; margin: 4px 0; }

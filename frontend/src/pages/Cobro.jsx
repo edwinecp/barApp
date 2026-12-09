@@ -166,7 +166,7 @@ export default function Cobro() {
       </header>
 
       <button className="boton borde chico izquierda" onClick={() => imprimir(precuenta(cuenta))}>
-        🖨 Imprimir precuenta
+        🖨 Imprimir cuenta
       </button>
 
       {error && <p className="error" role="alert">{error}</p>}

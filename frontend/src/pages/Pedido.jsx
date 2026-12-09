@@ -159,7 +159,7 @@ export default function Pedido() {
         {hayPromo && <span className="etiqueta promo">HAPPY HOUR</span>}
         {cuenta.estado === 'por_cobrar' && <span className="etiqueta roja">CUENTA</span>}
         {cuenta.total > 0 && (
-          <button className="redondo" aria-label="Imprimir precuenta" title="Imprimir precuenta" onClick={() => imprimir(precuenta(cuenta))}>
+          <button className="redondo" aria-label="Imprimir cuenta" title="Imprimir cuenta" onClick={() => imprimir(precuenta(cuenta))}>
             🖨
           </button>
         )}

@@ -117,7 +117,7 @@ cd frontend && npm test    # tickets de impresión
    la escribe. Sin caja abierta no se abren mesas.
 2. El mesero (3333) toca una mesa, agrega productos (por categoría o con el buscador) y **Enviar a barra**: se descuenta el inventario. La mesa queda ocupada solo desde el primer envío.
 3. La barra (4444) ve el pedido al instante y lo marca **Listo**.
-4. El mesero toca **Pedir cuenta** (🖨 imprime la precuenta); la cajera cobra: efectivo, tarjeta, Nequi,
+4. El mesero toca **Pedir cuenta** (🖨 imprime la cuenta); la cajera cobra: efectivo, tarjeta, Nequi,
    Daviplata, transferencia o mixto. Antes de cerrar la mesa debe escribir **cuánto dieron de propina** (10 %, otro valor
    o sin propina); el mesero la ve al instante en **Mis propinas**. Puede dar **cortesías** (🎁) y **descuentos** con motivo, y **dividir**
    la cuenta en partes iguales o pasar productos a una cuenta aparte. La barra imprime comandas (🖨).
