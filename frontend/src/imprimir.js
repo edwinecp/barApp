@@ -84,20 +84,21 @@ export function comanda(grupo) {
 const ESTILO = `
   @page { size: 72mm auto; margin: 0; }
   * { box-sizing: border-box; }
-  body { width: 72mm; margin: 0; padding: 2mm 1.5mm 8mm; font: 12px/1.35 'Courier New', monospace; color: #000; background: #fff; }
+  /* Todo en negrita y Arial: en térmica (203 ppp) los trazos finos de Courier salen casi invisibles */
+  body { width: 72mm; margin: 0; padding: 2mm 1.5mm 8mm; font: 700 13px/1.35 Arial, Helvetica, sans-serif; color: #000; background: #fff; }
   .centro { text-align: center; }
   .logo { display: block; width: 58mm; margin: 0 auto 4px; } /* logo-ticket.png: negro puro, sin grises para la térmica */
-  .gracias { font-size: 15px; font-weight: 700; letter-spacing: 1px; margin-top: 6px; }
+  .gracias { font-size: 17px; font-weight: 900; letter-spacing: 0.5px; margin-top: 6px; }
   .titulo { font-weight: 700; font-size: 14px; margin: 6px 0 4px; letter-spacing: 2px; }
-  .peq { font-size: 10px; }
+  .peq { font-size: 11px; }
   .grande { font-size: 22px; font-weight: 700; }
   .fila { display: flex; justify-content: space-between; gap: 8px; }
   .fila span:last-child { white-space: nowrap; }
-  .total { font-size: 16px; font-weight: 700; margin-top: 4px; }
+  .total { font-size: 18px; font-weight: 900; margin-top: 4px; }
   .propina { margin: 8px 0 4px; font-weight: 700; }
   .item { font-size: 16px; margin: 4px 0; }
   .nota { font-size: 13px; padding-left: 14px; }
-  hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
+  hr { border: 0; border-top: 2px dashed #000; margin: 6px 0; }
   p { margin: 8px 0 0; }
   .regla { border: 2px solid #000; padding: 6px 0; text-align: center; font-weight: 700; }`;
 
