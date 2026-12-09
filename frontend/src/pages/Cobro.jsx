@@ -49,7 +49,12 @@ export default function Cobro() {
   }, [totalPagar]);
 
   function agregarMetodo(metodo) {
-    setPagos((prev) => [...prev, { metodo, monto: String(Math.max(pendiente, 0)) }]);
+    // Si una sola línea ya cubre todo, elegir otro medio la cambia en vez de agregar una en $0
+    setPagos((prev) =>
+      prev.length === 1 && pendiente <= 0
+        ? [{ ...prev[0], metodo }]
+        : [...prev, { metodo, monto: String(Math.max(pendiente, 0)) }]
+    );
   }
 
   function cambiarPago(i, campo, valor) {
