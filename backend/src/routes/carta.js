@@ -32,6 +32,10 @@ const PAQUETE = `
     WHERE r.producto_id = p.id AND p.tipo = 'preparado'
     HAVING bool_and(${DE_PRODUCTO} AND r.cantidad % COALESCE(i.contenido, 1) = 0)
   ) q ON true`;
+// Acompañantes de una botella: incluye = '2 Gatorade + 1 Agua'. Solo para el admin.
+const INCLUYE = `,
+  (SELECT string_agg(trim_scale(r.cantidad) || ' ' || i.nombre, ' + ' ORDER BY i.nombre) FROM recetas r JOIN insumos i ON i.id = r.insumo_id
+   WHERE r.producto_id = p.id AND r.acompanante) AS incluye`;
 const CATEGORIA_PAQUETES = 'Cubetazos y cajas';
 
 // El insumo de un producto directo (o undefined si es preparado)
@@ -60,7 +64,7 @@ router.get('/', auth(), async (req, res) => {
     await query(
       `SELECT p.id, p.categoria_id, p.nombre, p.precio, p.activo, p.tipo,
               (extract(epoch FROM p.foto_actualizada) * 1000)::bigint AS foto_v
-              ${todos ? `${COSTO}, s.*, q.*` : ''}
+              ${todos ? `${COSTO}${INCLUYE}, s.*, q.*` : ''}
        FROM productos p ${todos ? STOCK + PAQUETE : 'WHERE p.activo'} ORDER BY p.nombre`,
     )
   ).rows;

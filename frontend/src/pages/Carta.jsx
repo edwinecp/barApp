@@ -471,7 +471,13 @@ function Producto({ producto, carta, hacer, onPaquete }) {
             {producto.contiene} · {producto.alcanza ? `alcanza para ${producto.alcanza}` : 'sin stock para armar uno'}
           </div>
         )}
+        {producto.incluye && <div className="pequeno tenue">Incluye {producto.incluye}</div>}
         <Margen precio={producto.precio} costo={producto.costo} directo={directo || Boolean(producto.contiene)} />
+        {directo && (
+          <button className="enlace izquierda pequeno" onClick={editar} aria-label={`Qué se sirve con ${producto.nombre}`}>
+            + Acompañantes (Gatorade, agua…)
+          </button>
+        )}
         {directo && (
           <button className="enlace izquierda pequeno" onClick={() => setArmando(true)} aria-label={`Crear cubetazo o caja de ${producto.nombre}`}>
             + Cubetazo o caja
