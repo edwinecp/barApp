@@ -4,12 +4,12 @@ import { Link } from 'react-router-dom';
 const PANTALLAS = [
   { ruta: '/admin/salones', nombre: 'Salones y mesas', detalle: 'Crear, ordenar, abrir y cerrar salones; mesas' },
   { ruta: '/admin/carta', nombre: 'Carta', detalle: 'Categorías, productos y precios' },
-  { ruta: '/admin/usuarios', nombre: 'Usuarios', detalle: 'Meseros, cajeros, bartenders y sus PIN' },
+  { ruta: '/admin/usuarios', nombre: 'Usuarios', detalle: 'Meseros, cajeros, auxiliares de barra y personal' },
   { ruta: '/admin/insumos', nombre: 'Insumos de preparados', detalle: 'Limón, hielo, jarabe… lo que llevan los tragos' },
   { ruta: '/admin/inventario', nombre: 'Inventario', detalle: 'Stock, compras, mermas, ajustes e historial' },
   { ruta: '/admin/reportes', nombre: 'Reportes', detalle: 'Ventas, márgenes, meseros, caja, inventario y anulaciones' },
   { ruta: '/admin/liquidacion', nombre: 'Nómina de la noche', detalle: 'Meseros, cajero, auxiliares de barra y personal por día' },
-  { ruta: '/admin/ajustes', nombre: 'Ajustes', detalle: 'Base fija de caja y forma de pago de los meseros' },
+  { ruta: '/admin/ajustes', nombre: 'Ajustes', detalle: 'Base fija de caja y pago de meseros y cajero' },
   { ruta: '/admin/promociones', nombre: 'Promociones', detalle: 'Happy hour: precios especiales por día y hora' },
   { ruta: '/admin/qr', nombre: 'Códigos QR', detalle: 'Menú para los clientes: un QR por mesa para imprimir' },
 ];
