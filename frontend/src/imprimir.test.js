@@ -32,7 +32,7 @@ test('precuenta: totales, descuento, propina 10 % redondeada, sin anulados', () 
   assert.ok(t.includes('(2x1)') && t.includes('(cortesía)'));
   assert.ok(!t.includes('Anulado'));
   assert.ok(t.includes('no es una factura'));
-  assert.ok(t.includes('>CUENTA<') && !t.includes('PRECUENTA'));
+  assert.ok(t.includes('>CONSUMO<') && t.includes('class="ig"') && t.includes('class="legal"'));
   assert.ok(t.includes('<b>Und</b><b>Descripción</b><b>Valor</b>'));
   assert.ok(t.includes('<span>1</span><span>Black Label</span><span>$270.000</span>'));
 });

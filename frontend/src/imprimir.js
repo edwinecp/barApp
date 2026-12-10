@@ -7,10 +7,14 @@ const valor = (n) => `$${pesos.format(Number(n) || 0)}`;
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const fecha = (d = new Date()) => d.toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Bogota' });
 
+// Ícono de Instagram en negro puro (la térmica no imprime grises)
+const INSTAGRAM = '<svg class="ig" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6" fill="none" stroke="#000" stroke-width="2.4"/><circle cx="12" cy="12" r="4.6" fill="none" stroke="#000" stroke-width="2.4"/><circle cx="17.6" cy="6.4" r="1.6" fill="#000"/></svg>';
+
 const ENCABEZADO = `
   <div class="centro">
     <img class="logo" src="/logo-ticket.png" alt="URUMITA · Boutique de licores">
-    <div class="peq">CLL 39 N 20-204 · San José · @urumitabq</div>
+    <div class="peq">CLL 39 N 20-204 · San José</div>
+    <div class="peq">${INSTAGRAM} @urumitabq</div>
     <div class="peq">Reservas 300 521 5124</div>
   </div>`;
 
@@ -28,7 +32,7 @@ export function precuenta(cuenta, propina = Math.round((cuenta.total * 0.1) / 10
     .join('');
   return `
     ${ENCABEZADO}
-    <div class="centro titulo">CUENTA</div>
+    <div class="centro titulo">CONSUMO</div>
     <div class="fuerte">${esc(destino)} · ${esc(cuenta.salon_nombre)}</div>
     <div>Atendió: ${esc(cuenta.mesero_nombre ?? '')}</div>
     <div>${fecha()}</div>
@@ -43,7 +47,7 @@ export function precuenta(cuenta, propina = Math.round((cuenta.total * 0.1) / 10
     ${fila('Total con propina', valor(cuenta.total + propina), 'fuerte')}
     <div class="propina">¿Acepta pagar propina por el servicio recibido?<br>SÍ ( )&nbsp;&nbsp;&nbsp;NO ( )</div>
     <div>Otro valor: $__________</div>
-    <p class="peq">Por disposición de la Superintendencia de Industria y Comercio se informa que en este establecimiento la propina es sugerida y corresponde al 10% del valor de la cuenta. Usted puede aceptarla, rechazarla o modificarla según su valoración del servicio. Si no desea pagarla, haga caso omiso de ella; si desea dejar un valor diferente, indíquelo arriba.</p>` : ''}
+    <p class="legal">Por disposición de la Superintendencia de Industria y Comercio se informa que en este establecimiento la propina es sugerida y corresponde al 10% del valor de la cuenta. Usted puede aceptarla, rechazarla o modificarla según su valoración del servicio. Si no desea pagarla, haga caso omiso de ella; si desea dejar un valor diferente, indíquelo arriba.</p>` : ''}
     <p class="centro peq">Este documento no es una factura.</p>
     <div class="centro gracias">¡Gracias por tu visita!</div>`;
 }
@@ -93,6 +97,9 @@ const ESTILO = `
   .gracias { font-size: 16px; font-weight: 700; margin-top: 6px; }
   .titulo { font-weight: 700; font-size: 14px; margin: 6px 0 4px; letter-spacing: 2px; }
   .peq { font-size: 11px; }
+  .ig { width: 11px; height: 11px; vertical-align: -1px; }
+  /* Aviso de la SIC: con sangría y más pequeño, pero legible en la térmica */
+  .legal { font-size: 10px; line-height: 1.3; margin: 8px 3mm 0; }
   .grande { font-size: 22px; font-weight: 700; }
   .fila { display: flex; justify-content: space-between; gap: 8px; }
   .fila span:last-child { white-space: nowrap; }

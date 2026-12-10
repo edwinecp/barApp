@@ -269,3 +269,10 @@ input[type='number']::-webkit-inner-spin-button, input[type='number']::-webkit-o
 .aviso-listo { display: grid; gap: 8px; border: 1px solid var(--verde); }
 .aviso-listo .listos { margin-top: 0; gap: 8px; }
 .aviso-listo .chip { min-height: 44px; text-align: left; }
+
+/* Botón de anular: rojo para que se vea, sin confundirse con las acciones normales */
+.boton.rojo { color: var(--rojo); border-color: var(--rojo); }
+/* − cantidad + de lo que aún no se envía a barra */
+.contador-linea { display: flex; align-items: center; gap: 6px; flex: none; }
+.contador-linea .cantidad { width: 44px; height: 44px; font-size: 18px; }
+.contador-linea b { min-width: 2ch; text-align: center; }

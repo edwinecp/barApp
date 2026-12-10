@@ -196,18 +196,26 @@ router.post('/:id/pedir-cuenta', atienden, async (req, res) => {
   res.json(await cargarCuenta(req.params.id));
 });
 
-// POST /api/cuentas/:id/items/:itemId/anular  { motivo }
-router.post('/:id/items/:itemId/anular', cobran, async (req, res) => {
+// POST /api/cuentas/:id/items/:itemId/anular  { motivo, cantidad? }
+// cantidad: cuántas unidades de la línea se anulan (por defecto todas). Queda registrado quién y por qué (Reportes).
+router.post('/:id/items/:itemId/anular', atienden, async (req, res) => {
   const motivo = req.body?.motivo?.trim();
   if (!motivo) throw httpError(400, 'Escribe el motivo de la anulación');
   await tx(async (db) => {
     await cuentaAbierta(db, req.params.id);
-    const { rowCount } = await db.query(
-      `UPDATE pedido_items SET estado = 'anulado', motivo_anulacion = $1, anulado_por = $4, anulado_en = now()
-       WHERE id = $2 AND cuenta_id = $3 AND estado <> 'anulado'`,
-      [motivo, req.params.itemId, req.params.id, req.user.id],
+    const { rows } = await db.query(
+      "SELECT id, cantidad FROM pedido_items WHERE id = $1 AND cuenta_id = $2 AND estado <> 'anulado' FOR UPDATE",
+      [req.params.itemId, req.params.id],
     );
-    if (!rowCount) throw httpError(404, 'Producto no encontrado en la cuenta');
+    if (!rows[0]) throw httpError(404, 'Producto no encontrado en la cuenta');
+    const k = req.body?.cantidad === undefined ? rows[0].cantidad : Number(req.body.cantidad);
+    if (!Number.isInteger(k) || k < 1 || k > rows[0].cantidad) throw httpError(400, 'Cantidad a anular inválida');
+    // Solo una parte: se separa en su propia línea y se anula esa
+    const itemId = k < rows[0].cantidad ? await partirLinea(db, rows[0], k, req.params.id) : rows[0].id;
+    await db.query(
+      `UPDATE pedido_items SET estado = 'anulado', motivo_anulacion = $1, anulado_por = $3, anulado_en = now() WHERE id = $2`,
+      [motivo, itemId, req.user.id],
+    );
     // Devolver al stock exactamente lo que descontó la venta (aunque la receta haya cambiado después)
     await db.query(
       `WITH v AS (SELECT insumo_id, -SUM(cantidad) AS total FROM movimientos_inv
@@ -215,7 +223,7 @@ router.post('/:id/items/:itemId/anular', cobran, async (req, res) => {
             m AS (INSERT INTO movimientos_inv (insumo_id, tipo, cantidad, referencia_id, usuario_id, motivo)
                   SELECT insumo_id, 'anulacion', total, $1, $2, $3 FROM v)
        UPDATE insumos i SET stock_actual = i.stock_actual + v.total FROM v WHERE i.id = v.insumo_id`,
-      [req.params.itemId, req.user.id, motivo],
+      [itemId, req.user.id, motivo],
     );
     // Si no quedó nada, la cuenta se cierra y la mesa vuelve a estar libre
     await db.query(
@@ -280,6 +288,31 @@ router.delete('/:id/descuento', cobran, async (req, res) => {
 
 // POST /api/cuentas/:id/dividir  { items: [{ item_id, cantidad }] } → { id } de la cuenta aparte
 // Pasa productos (o parte de una línea) a una cuenta nueva que se cobra por separado.
+// Parte una línea en dos: deja k unidades en una copia (en cuentaDestino), con el mismo precio y costo congelados,
+// y reparte igual el inventario que descontó la venta, para que anular cualquiera de las dos devuelva lo justo.
+async function partirLinea(db, item, k, cuentaDestino) {
+  await db.query('UPDATE pedido_items SET cantidad = cantidad - $2 WHERE id = $1', [item.id, k]);
+  const copia = await db.query(
+    `INSERT INTO pedido_items (cuenta_id, producto_id, cantidad, precio_unit, costo_unit, precio_lista, promocion_id,
+                               nota, estado, creado_por, creado_en, cortesia_motivo, cortesia_por, cortesia_en)
+     SELECT $2, producto_id, $3, precio_unit, costo_unit, precio_lista, promocion_id,
+            nota, estado, creado_por, creado_en, cortesia_motivo, cortesia_por, cortesia_en
+     FROM pedido_items WHERE id = $1 RETURNING id`,
+    [item.id, cuentaDestino, k],
+  );
+  await db.query(
+    `WITH v AS (
+       UPDATE movimientos_inv SET cantidad = cantidad * ($2::numeric - $3) / $2
+       WHERE tipo = 'venta' AND referencia_id = $1
+       RETURNING insumo_id, cantidad * $3 / ($2::numeric - $3) AS parte, usuario_id, creado_en
+     )
+     INSERT INTO movimientos_inv (insumo_id, tipo, cantidad, referencia_id, usuario_id, creado_en)
+     SELECT insumo_id, 'venta', parte, $4, usuario_id, creado_en FROM v`,
+    [item.id, item.cantidad, k, copia.rows[0].id],
+  );
+  return copia.rows[0].id;
+}
+
 router.post('/:id/dividir', atienden, async (req, res) => {
   const pedidos = Array.isArray(req.body?.items) ? req.body.items.filter((it) => Number(it.cantidad) > 0) : [];
   if (!pedidos.length) throw httpError(400, 'Elige qué productos pasan a la cuenta aparte');
@@ -312,27 +345,7 @@ router.post('/:id/dividir', atienden, async (req, res) => {
         await db.query('UPDATE pedido_items SET cuenta_id = $2 WHERE id = $1', [item.id, nuevaId]);
         continue;
       }
-      // Parte de una línea: se parte en dos (misma venta, mismo precio y costo congelados)
-      await db.query('UPDATE pedido_items SET cantidad = cantidad - $2 WHERE id = $1', [item.id, k]);
-      const copia = await db.query(
-        `INSERT INTO pedido_items (cuenta_id, producto_id, cantidad, precio_unit, costo_unit, precio_lista, promocion_id,
-                                   nota, estado, creado_por, creado_en, cortesia_motivo, cortesia_por, cortesia_en)
-         SELECT $2, producto_id, $3, precio_unit, costo_unit, precio_lista, promocion_id,
-                nota, estado, creado_por, creado_en, cortesia_motivo, cortesia_por, cortesia_en
-         FROM pedido_items WHERE id = $1 RETURNING id`,
-        [item.id, nuevaId, k],
-      );
-      // y el inventario que descontó la venta se reparte igual, para que anular cualquiera de las dos devuelva lo justo
-      await db.query(
-        `WITH v AS (
-           UPDATE movimientos_inv SET cantidad = cantidad * ($2::numeric - $3) / $2
-           WHERE tipo = 'venta' AND referencia_id = $1
-           RETURNING insumo_id, cantidad * $3 / ($2::numeric - $3) AS parte, usuario_id, creado_en
-         )
-         INSERT INTO movimientos_inv (insumo_id, tipo, cantidad, referencia_id, usuario_id, creado_en)
-         SELECT insumo_id, 'venta', parte, $4, usuario_id, creado_en FROM v`,
-        [item.id, item.cantidad, k, copia.rows[0].id],
-      );
+      await partirLinea(db, item, k, nuevaId); // parte de una línea
     }
     return nuevaId;
   });

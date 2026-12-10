@@ -5,6 +5,7 @@ import { getUsuario } from '../sesion.js';
 import { dinero, METODOS, nombreMetodo } from '../formato.js';
 import { imprimir, precuenta } from '../imprimir.js';
 import { abrirCajon } from '../cajon.js';
+import { anularItem } from '../anular.js';
 
 export default function Cobro() {
   const { id } = useParams();
@@ -67,10 +68,9 @@ export default function Cobro() {
   }
 
   async function anular(item) {
-    const motivo = window.prompt(`¿Por qué se anula "${item.nombre}"?`);
-    if (!motivo?.trim()) return;
     try {
-      const { data } = await api.post(`/cuentas/${id}/items/${item.id}/anular`, { motivo });
+      const data = await anularItem(id, item);
+      if (!data) return;
       if (data.estado === 'anulada') return navigate('/mesas'); // era lo último: la mesa quedó libre
       setCuenta(data);
     } catch (e) {
@@ -200,8 +200,8 @@ export default function Cobro() {
                   </button>
                 )}
                 {!cerrada && (
-                  <button className="enlace" aria-label={`Anular ${i.nombre}`} title="Anular" onClick={() => anular(i)}>
-                    ✕
+                  <button className="boton borde chico rojo" aria-label={`Anular ${i.nombre}`} onClick={() => anular(i)}>
+                    Anular
                   </button>
                 )}
               </span>

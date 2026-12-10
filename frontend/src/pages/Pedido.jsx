@@ -4,6 +4,7 @@ import api, { mensajeError } from '../api.js';
 import { useEvento } from '../tiempoReal.js';
 import FotoProducto from '../FotoProducto.jsx';
 import { imprimir, precuenta } from '../imprimir.js';
+import { anularItem } from '../anular.js';
 import { puede } from '../sesion.js';
 import { buscarProductos, dinero, minutosDesde, tiempo } from '../formato.js';
 
@@ -68,6 +69,22 @@ export default function Pedido() {
     setNuevos((prev) =>
       prev.flatMap((x) => (x.clave !== clave ? [x] : x.cantidad > 1 ? [{ ...x, cantidad: x.cantidad - 1 }] : [])),
     );
+  }
+
+  function sumar(clave) {
+    setNuevos((prev) => prev.map((x) => (x.clave === clave ? { ...x, cantidad: x.cantidad + 1 } : x)));
+  }
+
+  // Cambios después de enviar (se equivocaron, lo cambió por otro, ya entregado): se anula con motivo y queda registrado
+  async function anular(item) {
+    try {
+      const data = await anularItem(id, item);
+      if (!data) return;
+      if (data.estado === 'anulada') return navigate('/mesas'); // era lo último: la mesa quedó libre
+      setCuenta(data);
+    } catch (e) {
+      setError(mensajeError(e));
+    }
   }
 
   function cambiarNota(clave, nota) {
@@ -254,9 +271,15 @@ export default function Pedido() {
             </div>
             {nuevos.map((x) => (
               <div key={x.clave} className="linea">
-                <button className="cantidad" aria-label={`Quitar uno de ${x.nombre}`} onClick={() => quitar(x.clave)}>
-                  {x.cantidad}
-                </button>
+                <span className="contador-linea" role="group" aria-label={`Cantidad de ${x.nombre}`}>
+                  <button className="cantidad" aria-label={`Quitar uno de ${x.nombre}`} onClick={() => quitar(x.clave)}>
+                    {x.cantidad > 1 ? '−' : '🗑'}
+                  </button>
+                  <b>{x.cantidad}</b>
+                  <button className="cantidad" aria-label={`Agregar otro ${x.nombre}`} onClick={() => sumar(x.clave)}>
+                    +
+                  </button>
+                </span>
                 <div className="crece">
                   <div>{x.nombre}</div>
                   <input
@@ -286,6 +309,11 @@ export default function Pedido() {
                 {i.nota && <div className="tenue pequeno">{i.nota}</div>}
               </div>
               <span className={`estado ${i.estado}`}>{ESTADOS[i.estado]}</span>
+              {i.estado !== 'anulado' && ['abierta', 'por_cobrar'].includes(cuenta.estado) && (
+                <button className="boton borde chico rojo" aria-label={`Anular ${i.nombre}`} onClick={() => anular(i)}>
+                  Anular
+                </button>
+              )}
             </div>
           ))}
         </details>
