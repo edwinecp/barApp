@@ -2,6 +2,8 @@
 // La DIG-E2001 imprime solo 72 mm de ancho (576 puntos): el ticket se arma a ese ancho para que no corte el borde.
 // Se arman como HTML aparte (iframe oculto) para que no hereden el tema oscuro de la app.
 
+import { BAR } from './bar.js';
+
 const pesos = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 });
 const valor = (n) => `$${pesos.format(Number(n) || 0)}`;
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -12,10 +14,10 @@ const INSTAGRAM = '<svg class="ig" viewBox="0 0 24 24" aria-hidden="true"><rect 
 
 const ENCABEZADO = `
   <div class="centro">
-    <img class="logo" src="/logo-ticket.png" alt="URUMITA · Boutique de licores">
-    <div class="peq">CLL 39 N 20-204 · San José</div>
-    <div class="peq">${INSTAGRAM} @urumitabq</div>
-    <div class="peq">Reservas 300 521 5124</div>
+    <img class="logo" src="/logo-ticket.png" alt="${esc(BAR.nombre)} · ${esc(BAR.lema)}">
+    <div class="peq">${esc(BAR.direccion)}</div>
+    <div class="peq">${INSTAGRAM} @${esc(BAR.instagram)}</div>
+    <div class="peq">Reservas ${esc(BAR.telefono)}</div>
   </div>`;
 
 const fila = (izq, der, clase = '') => `<div class="fila ${clase}"><span>${izq}</span><span>${der}</span></div>`;

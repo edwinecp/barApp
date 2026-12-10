@@ -27,7 +27,7 @@ hr { border: 0; border-top: 1px solid #2e2823; margin: 6px 0; }
 /* ---------- Estructura ---------- */
 .pantalla { max-width: 520px; margin: 0 auto; min-height: 100vh; padding: 16px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
 /* El logo arriba de todas las pantallas (login y menú de clientes ya traen el suyo, más grande) */
-.pantalla:not(.login, .menu-publico)::before { content: ''; flex: none; height: 48px; background: url('/logo-urumita.png') center / contain no-repeat; }
+.pantalla:not(.login, .menu-publico)::before { content: ''; flex: none; height: 48px; background: url('/logo.png') center / contain no-repeat; }
 .pantalla.inicio::before { height: 76px; }
 .encabezado { display: flex; align-items: center; gap: 12px; }
 .derecha { margin-left: auto; text-align: right; }

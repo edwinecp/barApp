@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import QRCode from 'qrcode';
 import api, { mensajeError } from '../api.js';
+import { BAR } from '../bar.js';
 
 // Un QR por mesa que abre el menú público. Se imprimen en hoja carta para pegarlos en las mesas.
 export default function CodigosQR() {
@@ -59,7 +60,7 @@ export default function CodigosQR() {
             .filter((m) => m.activa)
             .map((m) => (
               <figure key={m.id} className="qr-tarjeta">
-                <div className="qr-marca">URUMITA</div>
+                <div className="qr-marca">{BAR.nombre.toUpperCase()}</div>
                 {qrs[m.id] ? <img src={qrs[m.id]} alt={`Código QR de la mesa ${m.nombre}`} width="180" height="180" /> : <div className="qr-vacio" />}
                 <figcaption>
                   <strong>Mesa {m.nombre}</strong>

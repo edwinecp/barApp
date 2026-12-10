@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { guardarSesion, inicioPara } from '../sesion.js';
+import { BAR } from '../bar.js';
 
 const LARGO = 6;
 const TECLAS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
@@ -56,7 +57,7 @@ export default function Login() {
   return (
     <main className="pantalla login">
       <h1 className="marca">
-        <img src="/logo-urumita.png" alt="Urumita, boutique de licores" width="280" />
+        <img src="/logo.png" alt={`${BAR.nombre}, ${BAR.lema}`} width="280" />
       </h1>
       <p className="tenue" role="status">
         {!cambio ? 'Ingresa tu PIN para empezar' : cambio.nuevo ? 'Escríbelo otra vez para confirmar' : 'Crea tu PIN nuevo de 6 dígitos'}

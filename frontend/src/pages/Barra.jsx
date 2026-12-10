@@ -5,6 +5,7 @@ import { useEvento } from '../tiempoReal.js';
 import { cerrarSesion, getUsuario } from '../sesion.js';
 import { minutosDesde } from '../formato.js';
 import { comanda, imprimir } from '../imprimir.js';
+import { BAR } from '../bar.js';
 
 export default function Barra() {
   const [datos, setDatos] = useState({ pendientes: [], listos: [] });
@@ -49,7 +50,7 @@ export default function Barra() {
   return (
     <main className="barra">
       <header className="encabezado">
-        <img src="/logo-urumita.png" alt="Urumita" className="barra-logo" />
+        <img src="/logo.png" alt={BAR.nombre} className="barra-logo" />
         <h1 className="titulo grande crece">Barra</h1>
         <span className="chip">
           Pendientes <b className="ambar">{datos.pendientes.length}</b>
@@ -72,7 +73,7 @@ export default function Barra() {
 
       {datos.pendientes.length === 0 && (
         <div className="barra-vacia">
-          <img src="/logo-urumita.png" alt="" />
+          <img src="/logo.png" alt="" />
           <p className="tenue">No hay pedidos pendientes.</p>
         </div>
       )}

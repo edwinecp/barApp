@@ -88,6 +88,26 @@ Los demás no pueden entrar hasta que él les asigne uno en **Admin → Usuarios
 - `npm run db:setup` se niega a correr si el esquema ya tiene ventas (para no borrarlas por error).
   Solo con `npm run db:setup -- --borrar-todo`.
 - Al actualizar el código con cambios de base: `npm run db:migrate` (desde tu PC, con el `.env` de producción).
+  **Con varios bares, una vez por bar**: `DB_SCHEMA=bar_app npm run db:migrate`, `DB_SCHEMA=bar_otro npm run db:migrate`…
+
+## Montar un bar nuevo
+
+Mismo código para todos; cada bar tiene su propio esquema en Supabase, su backend en Render y su app en Vercel.
+Los datos de un bar nunca se cruzan con los de otro, y al subir un cambio a `main` se actualizan todos.
+Ejemplo para un bar llamado `labodega`:
+
+1. **Carpeta del bar**: copia `frontend/bares/urumita` a `frontend/bares/labodega` y cambia:
+   `bar.json` (nombre, lema, dirección, Instagram sin @, teléfono), `logo.png` (para fondo oscuro),
+   `logo-ticket.png` (negro puro sobre transparente, para la térmica), los íconos (`icon-192.png`, `icon-512.png`,
+   `apple-touch-icon.png`) y el nombre en `manifest.webmanifest`. Sube el cambio a `main`.
+2. **Base**: en `backend/`, `DB_SCHEMA=bar_labodega npm run db:setup -- --bar-nuevo`.
+   Crea las tablas vacías y solo el administrador con PIN `1111`, que al entrar obliga a crear uno de 6 dígitos.
+3. **Backend en Render**: New → Web Service → este repositorio, *Root Directory* `backend`, build `npm ci`,
+   start `npm start`, región Virginia. Variables como en `render.yaml`, con `DB_SCHEMA=bar_labodega`,
+   un `JWT_SECRET` propio (texto largo al azar) y `FRONTEND_URL` del paso 4. Agrégalo también al cron de cron-job.org.
+4. **App en Vercel**: Add New → Project → este repositorio, *Root Directory* `frontend`. Variables:
+   `VITE_BAR=labodega` y `VITE_API_URL` = la dirección del backend del paso 3.
+5. Entra con `1111`, crea tu PIN y arma salones, mesas, carta, usuarios y la base de caja en **Admin**.
 
 ## Pruebas automáticas
 

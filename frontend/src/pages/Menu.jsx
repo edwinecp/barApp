@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import FotoProducto from '../FotoProducto.jsx';
 import { dinero } from '../formato.js';
 import { API_URL } from '../api.js';
+import { BAR } from '../bar.js';
 
 // Menú público (QR en las mesas): sin sesión, solo lectura
 export default function Menu() {
@@ -34,7 +35,7 @@ export default function Menu() {
   return (
     <main className="pantalla menu-publico">
       <header className="menu-encabezado">
-        <img src="/logo-urumita.png" alt="Urumita, boutique de licores" width="240" />
+        <img src="/logo.png" alt={`${BAR.nombre}, ${BAR.lema}`} width="240" />
         {datos?.mesa && (
           <p className="chip">
             Mesa {datos.mesa.nombre} · {datos.mesa.salon}
@@ -89,7 +90,7 @@ export default function Menu() {
       )}
 
       <footer className="menu-pie tenue pequeno">
-        <p>CLL 39 N 20-204 · Instagram @urumitabq</p>
+        <p>{BAR.direccion} · Instagram @{BAR.instagram}</p>
         <p>Pídele a tu mesero lo que quieras. Precios en pesos colombianos.</p>
       </footer>
     </main>
