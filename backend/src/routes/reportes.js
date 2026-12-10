@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { NOCHE, query, ZONA } from '../db.js';
+import { NOCHE, nocheDe, query, ZONA } from '../db.js';
 import { auth } from '../auth.js';
 import { httpError } from '../errores.js';
 
@@ -71,6 +71,21 @@ const CONSULTAS = {
            ROUND(co.diferencia * co.costo_unidad) AS valor
     FROM conteos co JOIN t ON t.id = co.turno_id JOIN insumos i ON i.id = co.insumo_id
     WHERE co.diferencia <> 0 ORDER BY valor, i.nombre`,
+
+  // Kárdex del período por insumo: inicial + entradas − vendido − mermas ± ajustes = final.
+  // Sale del stock actual y los movimientos (por noche del bar); no depende de turnos, así que no se filtra por cajero.
+  movimiento: `
+    SELECT i.id, i.nombre, i.unidad, i.contenido,
+           i.stock_actual - COALESCE(SUM(m.cantidad) FILTER (WHERE m.noche >= $1::date), 0) AS inicial,
+           COALESCE(SUM(m.cantidad) FILTER (WHERE m.noche BETWEEN $1::date AND $2::date AND m.tipo = 'compra'), 0) AS entradas,
+           -COALESCE(SUM(m.cantidad) FILTER (WHERE m.noche BETWEEN $1::date AND $2::date AND m.tipo IN ('venta', 'anulacion')), 0) AS vendido,
+           -COALESCE(SUM(m.cantidad) FILTER (WHERE m.noche BETWEEN $1::date AND $2::date AND m.tipo = 'merma'), 0) AS mermas,
+           COALESCE(SUM(m.cantidad) FILTER (WHERE m.noche BETWEEN $1::date AND $2::date AND m.tipo = 'ajuste'), 0) AS ajustes,
+           i.stock_actual - COALESCE(SUM(m.cantidad) FILTER (WHERE m.noche > $2::date), 0) AS final
+    FROM insumos i
+    LEFT JOIN (SELECT insumo_id, tipo, cantidad, ${nocheDe('creado_en')} AS noche FROM movimientos_inv) m ON m.insumo_id = i.id
+    GROUP BY i.id
+    ORDER BY i.nombre`,
 
   // Todo lo que se dejó de cobrar a propósito: descuentos de cuenta, cortesías y promos (precio especial o 2x1)
   descuentos: `

@@ -86,6 +86,7 @@ export default function Reportes() {
       {error && <p className="error" role="alert">{error}</p>}
       {datos && !datos.turnos.length && <p className="aviso">No hay turnos en este período.</p>}
       {datos && datos.turnos.length > 0 && <Contenido d={datos} sufijo={sufijo} />}
+      {datos && <MovimientoInventario d={datos} sufijo={sufijo} />}
     </main>
   );
 }
@@ -336,6 +337,42 @@ function Indicador({ titulo, valor, detalle, alerta }) {
       <div className={alerta ? 'cifra rojo' : 'cifra'}>{valor}</div>
       <div className="tenue pequeno">{detalle}</div>
     </div>
+  );
+}
+
+// Como el cuaderno del bar: por producto, cuánto había, entró, se vendió y quedó (aunque no haya habido turnos)
+function MovimientoInventario({ d, sufijo }) {
+  const movidos = d.movimiento.filter((i) => i.inicial || i.entradas || i.vendido || i.mermas || i.ajustes || i.final);
+  // En el CSV, botellas con decimales para licores; unidades tal cual
+  const cant = (i, n) => (i.contenido ? Math.round((n / i.contenido) * 100) / 100 : n);
+  return (
+    <Seccion
+      titulo="Movimiento de inventario"
+      csv={() => descargarCSV(`movimiento_inventario_${sufijo}`, movidos, [
+        ['Producto', (i) => i.nombre], ['Inicial', (i) => cant(i, i.inicial)], ['Entradas', (i) => cant(i, i.entradas)],
+        ['Vendido', (i) => cant(i, i.vendido)], ['Mermas', (i) => cant(i, i.mermas)], ['Ajustes', (i) => cant(i, i.ajustes)],
+        ['Final', (i) => cant(i, i.final)], ['Unidad', (i) => (i.contenido ? 'botellas' : i.unidad)],
+      ])}
+    >
+      {!movidos.length && <p className="tenue pequeno">No hay inventario ni movimientos en estas fechas.</p>}
+      {movidos.map((i) => (
+        <div key={i.id} className="fila-precio pequeno renglon">
+          <span>
+            {i.nombre}
+            <br />
+            <span className="tenue">
+              Inicial {existencias(i.inicial, i.unidad, i.contenido)}
+              {i.entradas !== 0 && ` · entradas ${existencias(i.entradas, i.unidad, i.contenido)}`}
+              {i.vendido !== 0 && ` · vendido ${existencias(i.vendido, i.unidad, i.contenido)}`}
+              {i.mermas !== 0 && ` · mermas ${existencias(i.mermas, i.unidad, i.contenido)}`}
+              {i.ajustes !== 0 && ` · ajustes ${i.ajustes > 0 ? '+' : ''}${existencias(i.ajustes, i.unidad, i.contenido)}`}
+            </span>
+          </span>
+          <span className="negrita">{existencias(i.final, i.unidad, i.contenido)}</span>
+        </div>
+      ))}
+    </Seccion>
+
   );
 }
 
