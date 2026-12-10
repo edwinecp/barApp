@@ -15,7 +15,9 @@ CREATE TABLE migraciones (
 CREATE TABLE usuarios (
   id SERIAL PRIMARY KEY,
   nombre TEXT NOT NULL,
-  rol TEXT NOT NULL CHECK (rol IN ('admin','cajero','mesero','bartender')),
+  rol TEXT NOT NULL CHECK (rol IN ('admin','cajero','mesero','bartender','personal')),  -- personal: por día, sin acceso (016)
+  cargo TEXT,
+  pago_dia NUMERIC(12,2) CHECK (pago_dia >= 0),  -- valor por noche trabajada (016)
   pin_hash TEXT NOT NULL,
   activo BOOLEAN NOT NULL DEFAULT true,
   pin_version INT NOT NULL DEFAULT 0    -- +1 con cada PIN nuevo (cierra sesiones); 0 = PIN de 4 dígitos (migración 014)
@@ -87,6 +89,7 @@ CREATE TABLE recetas (
   producto_id INT REFERENCES productos(id),
   insumo_id INT REFERENCES insumos(id),
   cantidad NUMERIC(12,2) NOT NULL,
+  acompanante BOOLEAN NOT NULL DEFAULT false,  -- se sirve con la botella sin cobrarlo (016)
   PRIMARY KEY (producto_id, insumo_id)
 );
 
@@ -235,7 +238,9 @@ CREATE TABLE configuracion (
   id BOOLEAN PRIMARY KEY DEFAULT true CHECK (id),
   base_fija NUMERIC(12,2) CHECK (base_fija > 0),  -- NULL = la base se escribe en cada apertura
   liquidacion_tipo TEXT NOT NULL DEFAULT 'porcentaje' CHECK (liquidacion_tipo IN ('porcentaje', 'fijo')),
-  liquidacion_valor NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (liquidacion_valor >= 0)
+  liquidacion_valor NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (liquidacion_valor >= 0),
+  cajero_tipo TEXT NOT NULL DEFAULT 'fijo' CHECK (cajero_tipo IN ('porcentaje', 'fijo')),  -- 016
+  cajero_valor NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (cajero_valor >= 0)
 );
 INSERT INTO configuracion DEFAULT VALUES;
 

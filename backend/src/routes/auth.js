@@ -31,7 +31,7 @@ router.post('/login', async (req, res) => {
   const registrar = (usuarioId) =>
     query('INSERT INTO accesos (usuario_id, ip, navegador) VALUES ($1, $2, $3)', [usuarioId, ip, (req.get('user-agent') ?? '').slice(0, 200)]);
 
-  const { rows } = await query('SELECT id, nombre, rol, pin_hash, pin_version FROM usuarios WHERE activo AND (pin_version = 0) = $1', [
+  const { rows } = await query("SELECT id, nombre, rol, pin_hash, pin_version FROM usuarios WHERE activo AND rol <> 'personal' AND (pin_version = 0) = $1", [
     pin.length === 4,
   ]);
   let u;

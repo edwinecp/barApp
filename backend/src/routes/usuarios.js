@@ -5,9 +5,18 @@ import { httpError } from '../errores.js';
 import { cifrarPin } from '../pin.js';
 
 const router = Router();
-const ROLES = ['admin', 'cajero', 'mesero', 'bartender'];
+const ROLES = ['admin', 'cajero', 'mesero', 'bartender', 'personal'];
 // pin_viejo: sigue con un PIN de 4 dígitos, que ya no sirve para entrar
-const CAMPOS = 'id, nombre, rol, activo, pin_version = 0 AS pin_viejo';
+const CAMPOS = "id, nombre, rol, cargo, pago_dia, activo, pin_version = 0 AND rol <> 'personal' AS pin_viejo";
+
+// Valor por noche trabajada: vacío = sin valor fijo; si viene, pesos ≥ 0
+function leerPagoDia(v) {
+  if (v === undefined) return undefined;
+  if (v === null || v === '') return null;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0) throw httpError(400, 'El valor por día no es válido');
+  return n;
+}
 
 // GET /api/usuarios
 router.get('/', auth(['admin']), async (req, res) => {
@@ -23,21 +32,21 @@ router.get('/accesos', auth(['admin']), async (req, res) => {
   res.json(rows);
 });
 
-// POST /api/usuarios  { nombre, rol, pin }
+// POST /api/usuarios  { nombre, rol, pin, cargo?, pago_dia? }  — el personal por día no lleva PIN: no entra a la app
 router.post('/', auth(['admin']), async (req, res) => {
   const nombre = req.body?.nombre?.trim();
   const { rol, pin } = req.body ?? {};
   if (!nombre) throw httpError(400, 'Escribe el nombre');
   if (!ROLES.includes(rol)) throw httpError(400, 'Elige un rol válido');
-  const hash = await cifrarPin(pin);
+  const hash = rol === 'personal' ? '' : await cifrarPin(pin);
   const { rows } = await query(
-    `INSERT INTO usuarios (nombre, rol, pin_hash, pin_version) VALUES ($1, $2, $3, 1) RETURNING ${CAMPOS}`,
-    [nombre, rol, hash],
+    `INSERT INTO usuarios (nombre, rol, pin_hash, pin_version, cargo, pago_dia) VALUES ($1, $2, $3, 1, $4, $5) RETURNING ${CAMPOS}`,
+    [nombre, rol, hash, req.body?.cargo?.trim() || null, leerPagoDia(req.body?.pago_dia) ?? null],
   );
   res.status(201).json(rows[0]);
 });
 
-// PATCH /api/usuarios/:id  { nombre?, rol?, activo?, pin? }
+// PATCH /api/usuarios/:id  { nombre?, rol?, activo?, pin?, cargo?, pago_dia? }
 router.patch('/:id', auth(['admin']), async (req, res) => {
   const { rol, activo, pin } = req.body ?? {};
   const id = Number(req.params.id);
@@ -45,6 +54,10 @@ router.patch('/:id', auth(['admin']), async (req, res) => {
 
   const actual = (await query('SELECT rol, activo FROM usuarios WHERE id = $1', [id])).rows[0];
   if (!actual) throw httpError(404, 'Usuario no encontrado');
+  const pasaAPersonal = rol === 'personal' && actual.rol !== 'personal';
+  const sigueSinPin = (rol ?? actual.rol) === 'personal';
+  // De personal (sin PIN) a un rol que entra a la app: necesita su PIN
+  if (actual.rol === 'personal' && !sigueSinPin && pin === undefined) throw httpError(400, 'Asígnale un PIN para que pueda entrar a la app');
 
   // No dejar el bar sin administrador: ni desactivándolo ni quitándole el rol
   const dejaDeSerAdmin = actual.rol === 'admin' && actual.activo && (activo === false || (rol && rol !== 'admin'));
@@ -55,10 +68,12 @@ router.patch('/:id', auth(['admin']), async (req, res) => {
 
   // Mientras estuvo inactivo, otro usuario pudo tomar su PIN, y dos PIN cifrados no se pueden comparar:
   // por eso al reactivar se exige un PIN nuevo (que sí se valida).
-  if (activo === true && !actual.activo && pin === undefined) {
+  if (activo === true && !actual.activo && pin === undefined && !sigueSinPin) {
     throw httpError(400, 'Para reactivarlo, asígnale un PIN nuevo');
   }
-  const hash = pin !== undefined ? await cifrarPin(pin, id) : null;
+  // Al pasar a personal se borra el PIN (y pin_version sube: cierra sus sesiones)
+  const hash = pasaAPersonal ? '' : pin !== undefined && !sigueSinPin ? await cifrarPin(pin, id) : null;
+  const pagoDia = leerPagoDia(req.body?.pago_dia);
 
   const { rows } = await query(
     `UPDATE usuarios SET
@@ -66,9 +81,12 @@ router.patch('/:id', auth(['admin']), async (req, res) => {
        rol = COALESCE($3, rol),
        activo = COALESCE($4, activo),
        pin_hash = COALESCE($5, pin_hash),
-       pin_version = pin_version + ($5::text IS NOT NULL)::int  -- cierra las sesiones abiertas con el PIN anterior
+       pin_version = pin_version + ($5::text IS NOT NULL)::int,  -- cierra las sesiones abiertas con el PIN anterior
+       cargo = CASE WHEN $6 THEN $7 ELSE cargo END,
+       pago_dia = CASE WHEN $8 THEN $9::numeric ELSE pago_dia END
      WHERE id = $1 RETURNING ${CAMPOS}`,
-    [id, req.body?.nombre?.trim() || null, rol ?? null, activo ?? null, hash],
+    [id, req.body?.nombre?.trim() || null, rol ?? null, activo ?? null, hash,
+     req.body?.cargo !== undefined, req.body?.cargo?.trim() || null, pagoDia !== undefined, pagoDia ?? null],
   );
   res.json(rows[0]);
 });

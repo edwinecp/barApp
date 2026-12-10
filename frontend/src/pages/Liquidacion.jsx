@@ -5,7 +5,10 @@ import { useEvento } from '../tiempoReal.js';
 import { puede } from '../sesion.js';
 import { dinero, fechaCorta, nocheDe, sumarDias } from '../formato.js';
 
-// Pago de los meseros por noche: % de sus ventas o valor fijo, más sus propinas
+// Nómina de la noche: meseros (% de sus ventas o fijo, más propinas), cajero (% de toda la venta o fijo),
+// auxiliares de barra y personal por día (su valor por noche)
+const ROL = { mesero: 'Mesero', cajero: 'Cajero', bartender: 'Auxiliar de barra', personal: 'Por día', admin: 'Administrador' };
+const POR_DIA = ['bartender', 'personal'];
 export default function Liquidacion() {
   const [noche, setNoche] = useState(''); // vacío = la última en que se abrió la caja
   const [datos, setDatos] = useState(null);
@@ -49,7 +52,7 @@ export default function Liquidacion() {
       <header className="encabezado">
         <Link to={puede('admin') ? '/admin' : '/mesas'} className="redondo" aria-label="Volver">‹</Link>
         <div>
-          <h1 className="titulo">Liquidar meseros</h1>
+          <h1 className="titulo">Nómina de la noche</h1>
           {datos && <p className="subtitulo">Noche del {fechaCorta(datos.noche)}</p>}
         </div>
       </header>
@@ -72,7 +75,10 @@ export default function Liquidacion() {
           {datos.meseros.map((m) => (
             <section key={`${datos.noche}-${m.id}`} className="tarjeta" aria-label={m.nombre}>
               <div className="fila-precio">
-                <span className="negrita grande-texto">{m.nombre}</span>
+                <span>
+                  <span className="negrita grande-texto">{m.nombre}</span>
+                  <span className="tenue pequeno"> · {(m.rol === 'personal' && m.cargo) || ROL[m.rol]}</span>
+                </span>
                 {m.liquidacion && <span className="verde negrita">✓ Liquidado</span>}
               </div>
               {m.liquidacion ? (
@@ -103,6 +109,13 @@ export default function Liquidacion() {
 
 const textoPago = (tipo, valor, ventas) => (tipo === 'porcentaje' ? `${valor || 0} % de ${dinero(ventas)}` : 'Valor fijo');
 
+// Lo que se propone al liquidar, según el rol (se puede cambiar antes de liquidar)
+function pagoInicial(m, config) {
+  if (m.rol === 'cajero') return { tipo: config.cajero_tipo, valor: config.cajero_valor };
+  if (POR_DIA.includes(m.rol)) return { tipo: 'fijo', valor: m.pago_dia ?? '' };
+  return { tipo: config.liquidacion_tipo, valor: config.liquidacion_valor };
+}
+
 function Desglose({ tipo, valor, ventas, propinas, pago }) {
   return (
     <>
@@ -110,10 +123,12 @@ function Desglose({ tipo, valor, ventas, propinas, pago }) {
         <span className="tenue">{textoPago(tipo, valor, ventas)}</span>
         <span>{dinero(pago)}</span>
       </div>
-      <div className="fila-precio">
-        <span className="tenue">Propinas</span>
-        <span>{dinero(propinas)}</span>
-      </div>
+      {propinas > 0 && (
+        <div className="fila-precio">
+          <span className="tenue">Propinas</span>
+          <span>{dinero(propinas)}</span>
+        </div>
+      )}
       <div className="fila-precio total">
         <span>Total</span>
         <span>{dinero(pago + propinas)}</span>
@@ -123,14 +138,19 @@ function Desglose({ tipo, valor, ventas, propinas, pago }) {
 }
 
 function PorLiquidar({ mesero, config, cerrada, onLiquidar }) {
-  const [pago, setPago] = useState({ tipo: config.liquidacion_tipo, valor: config.liquidacion_valor });
+  const [pago, setPago] = useState(() => pagoInicial(mesero, config));
   const n = Number(pago.valor) || 0;
+  const porDia = POR_DIA.includes(mesero.rol);
   return (
     <>
-      <p className="tenue pequeno">
-        Vendió {dinero(mesero.ventas)} en {mesero.cuentas} {mesero.cuentas === 1 ? 'cuenta' : 'cuentas'}
-      </p>
-      <FormaDePago id={`m${mesero.id}`} tipo={pago.tipo} valor={pago.valor} onCambio={(tipo, valor) => setPago({ tipo, valor })} />
+      {mesero.rol === 'cajero' && <p className="tenue pequeno">Venta de la noche: {dinero(mesero.ventas)}</p>}
+      {mesero.rol === 'mesero' && (
+        <p className="tenue pequeno">
+          Vendió {dinero(mesero.ventas)} en {mesero.cuentas} {mesero.cuentas === 1 ? 'cuenta' : 'cuentas'}
+        </p>
+      )}
+      {porDia && <p className="tenue pequeno">Liquídalo solo si trabajó esta noche.</p>}
+      <FormaDePago id={`m${mesero.id}`} soloFijo={porDia} tipo={pago.tipo} valor={pago.valor} onCambio={(tipo, valor) => setPago({ tipo, valor })} />
       <Desglose
         tipo={pago.tipo}
         valor={n}
@@ -159,10 +179,11 @@ function Liquidado({ mesero, onAnular }) {
 }
 
 // % de las ventas o valor fijo. Al cambiar de tipo el valor se borra: 5 (%) no es $5.
-export function FormaDePago({ id, tipo, valor, onCambio }) {
+// soloFijo: personal por día y auxiliares de barra, que no ganan sobre ventas
+export function FormaDePago({ id, tipo, valor, onCambio, soloFijo = false }) {
   return (
     <div className="fila">
-      {[['porcentaje', '% de ventas'], ['fijo', 'Valor fijo']].map(([v, t]) => (
+      {!soloFijo && [['porcentaje', '% de ventas'], ['fijo', 'Valor fijo']].map(([v, t]) => (
         <button type="button" key={v} className={tipo === v ? 'chip activo' : 'chip'} aria-pressed={tipo === v} onClick={() => v !== tipo && onCambio(v, '')}>
           {t}
         </button>

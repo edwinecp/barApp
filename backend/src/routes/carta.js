@@ -19,7 +19,7 @@ const STOCK = `
   LEFT JOIN LATERAL (
     SELECT i.id AS insumo_id, i.stock_actual, i.stock_minimo, i.contenido, i.unidad, i.costo_unidad
     FROM recetas r JOIN insumos i ON i.id = r.insumo_id
-    WHERE r.producto_id = p.id AND p.tipo = 'directo' LIMIT 1
+    WHERE r.producto_id = p.id AND p.tipo = 'directo' AND NOT r.acompanante LIMIT 1
   ) s ON true`;
 
 // Cubetazos, cajas y combos: preparados hechos solo de botellas o unidades enteras de otros productos.
@@ -38,7 +38,7 @@ const CATEGORIA_PAQUETES = 'Cubetazos y cajas';
 async function insumoDirecto(db, productoId) {
   const { rows } = await db.query(
     `SELECT i.* FROM productos p JOIN recetas r ON r.producto_id = p.id JOIN insumos i ON i.id = r.insumo_id
-     WHERE p.id = $1 AND p.tipo = 'directo' LIMIT 1`,
+     WHERE p.id = $1 AND p.tipo = 'directo' AND NOT r.acompanante LIMIT 1`,
     [productoId],
   );
   return rows[0];
@@ -244,10 +244,10 @@ router.patch('/productos/:id', soloAdmin, async (req, res) => {
   res.json(producto);
 });
 
-// GET /api/carta/productos/:id/receta → [{ insumo_id, nombre, unidad, cantidad, costo_unidad }]
+// GET /api/carta/productos/:id/receta → [{ insumo_id, nombre, unidad, cantidad, costo_unidad, acompanante }]
 router.get('/productos/:id/receta', soloAdmin, async (req, res) => {
   const { rows } = await query(
-    `SELECT r.insumo_id, i.nombre, i.unidad, r.cantidad, i.costo_unidad
+    `SELECT r.insumo_id, i.nombre, i.unidad, i.contenido, r.cantidad, i.costo_unidad, r.acompanante
      FROM recetas r JOIN insumos i ON i.id = r.insumo_id
      WHERE r.producto_id = $1 ORDER BY i.nombre`,
     [req.params.id],
@@ -283,6 +283,37 @@ router.put('/productos/:id/receta', soloAdmin, async (req, res) => {
         });
     }
   });
+  res.json({ ok: true });
+});
+
+// PUT /api/carta/productos/:id/acompanantes  { items: [{ insumo_id, cantidad }] }
+// Lo que se sirve con una botella sin cobrarlo (ej. 2 Gatorade): reemplaza la lista y se descuenta al vender.
+router.put('/productos/:id/acompanantes', soloAdmin, async (req, res) => {
+  const items = Array.isArray(req.body?.items) ? req.body.items : null;
+  if (!items) throw httpError(400, 'Envía la lista de acompañantes');
+  if (items.some((it) => !Number.isInteger(Number(it.insumo_id)) || !(Number(it.cantidad) > 0))) {
+    throw httpError(400, 'Cada acompañante necesita una cantidad mayor que 0');
+  }
+  if (new Set(items.map((it) => Number(it.insumo_id))).size !== items.length) throw httpError(400, 'Un acompañante está repetido');
+  await tx(async (db) => {
+    const propio = await insumoDirecto(db, req.params.id);
+    if (!propio) throw httpError(400, 'Solo los productos que se venden tal cual (botellas, cervezas…) llevan acompañante');
+    if (items.some((it) => Number(it.insumo_id) === propio.id)) throw httpError(400, 'El producto no puede ser su propio acompañante');
+    await db.query('DELETE FROM recetas WHERE producto_id = $1 AND acompanante', [req.params.id]);
+    for (const it of items) {
+      await db
+        .query('INSERT INTO recetas (producto_id, insumo_id, cantidad, acompanante) VALUES ($1, $2, $3, true)', [
+          req.params.id,
+          Number(it.insumo_id),
+          Number(it.cantidad),
+        ])
+        .catch((e) => {
+          if (e.code === '23503') throw httpError(400, 'Uno de los acompañantes no existe');
+          throw e;
+        });
+    }
+  });
+  avisar(req, 'carta:update');
   res.json({ ok: true });
 });
 

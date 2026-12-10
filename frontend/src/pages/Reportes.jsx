@@ -223,6 +223,29 @@ function Contenido({ d, sufijo }) {
       </Seccion>
 
       <Seccion
+        titulo="Nómina"
+        csv={() => descargarCSV(`nomina_${sufijo}`, d.nomina, [
+          ['Persona', (n) => n.nombre], ['Cargo', (n) => n.cargo ?? n.rol], ['Noches', (n) => n.noches], ['Pago', (n) => n.pago],
+          ['Propinas', (n) => n.propinas], ['Total', (n) => n.total],
+        ])}
+      >
+        {d.nomina.length > 0 && (
+          <p className="tenue pequeno">Total pagado {dinero(d.nomina.reduce((s, n) => s + n.total, 0))}</p>
+        )}
+        {!d.nomina.length && <p className="tenue pequeno">No se ha liquidado a nadie en estas fechas.</p>}
+        {d.nomina.length > 0 && (
+          <Barras
+            items={d.nomina.map((n) => ({
+              clave: n.id,
+              etiqueta: n.nombre,
+              valor: n.total,
+              detalle: `${n.noches} ${n.noches === 1 ? 'noche' : 'noches'}${n.propinas ? ` · incluye ${dinero(n.propinas)} de propinas` : ''}`,
+            }))}
+          />
+        )}
+      </Seccion>
+
+      <Seccion
         titulo="Diferencias de caja"
         csv={() => descargarCSV(`diferencias_caja_${sufijo}`, d.caja, [
           ['Noche', (c) => c.noche], ['Turno', (c) => c.turno_id], ['Medio', (c) => nombreMetodo[c.metodo]], ['Esperado', (c) => c.esperado],

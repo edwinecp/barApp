@@ -22,7 +22,7 @@ const nombreRepetido = (e) => {
 
 // Stock propio de un producto directo (se edita desde la Carta, no como insumo suelto)
 export const DE_PRODUCTO = `EXISTS (SELECT 1 FROM recetas r JOIN productos p ON p.id = r.producto_id
-                                   WHERE r.insumo_id = i.id AND p.tipo = 'directo')`;
+                                   WHERE r.insumo_id = i.id AND p.tipo = 'directo' AND NOT r.acompanante)`;
 
 // GET /api/insumos → todos, con en cuántas recetas se usa cada uno y si es el stock de un producto
 router.get('/', soloAdmin, async (req, res) => {

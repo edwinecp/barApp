@@ -14,7 +14,7 @@ export async function cifrarPin(pin, exceptoId = null) {
   const texto = String(pin ?? '');
   if (!/^\d{6}$/.test(texto)) throw httpError(400, 'El PIN debe tener 6 dígitos');
   if (pinFacil(texto)) throw httpError(400, 'Ese PIN es muy fácil de adivinar: elige otro');
-  const { rows } = await query('SELECT pin_hash FROM usuarios WHERE activo AND id IS DISTINCT FROM $1', [exceptoId]);
+  const { rows } = await query("SELECT pin_hash FROM usuarios WHERE activo AND rol <> 'personal' AND id IS DISTINCT FROM $1", [exceptoId]);
   for (const u of rows) {
     if (await bcrypt.compare(texto, u.pin_hash)) throw httpError(400, 'Ese PIN ya lo usa otro usuario');
   }

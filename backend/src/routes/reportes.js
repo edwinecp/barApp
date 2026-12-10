@@ -87,6 +87,13 @@ const CONSULTAS = {
     GROUP BY i.id
     ORDER BY i.nombre`,
 
+  // Nómina del período: lo liquidado a cada persona (pago + propinas), sin las liquidaciones anuladas
+  nomina: `
+    SELECT u.id, u.nombre, u.rol, u.cargo, count(*) AS noches, SUM(l.pago) AS pago, SUM(l.propinas) AS propinas, SUM(l.total) AS total
+    FROM liquidaciones l JOIN usuarios u ON u.id = l.usuario_id
+    WHERE l.noche BETWEEN $1::date AND $2::date AND l.anulada_en IS NULL
+    GROUP BY u.id ORDER BY total DESC`,
+
   // Todo lo que se dejó de cobrar a propósito: descuentos de cuenta, cortesías y promos (precio especial o 2x1)
   descuentos: `
     SELECT 'descuento' AS tipo, c.turno_id, c.cerrada_en AS fecha, NULL AS producto, NULL::int AS cantidad,

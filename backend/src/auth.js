@@ -27,7 +27,7 @@ export async function usuarioDe(token) {
   } catch {
     throw httpError(401, 'La sesión expiró, vuelve a ingresar');
   }
-  const { rows } = await query('SELECT id, nombre, rol FROM usuarios WHERE id = $1 AND pin_version = $2 AND activo', [
+  const { rows } = await query("SELECT id, nombre, rol FROM usuarios WHERE id = $1 AND pin_version = $2 AND activo AND rol <> 'personal'", [
     sesion.id ?? null,
     sesion.v ?? null,
   ]);

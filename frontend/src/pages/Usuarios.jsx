@@ -2,18 +2,21 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import Paginador from '../Paginador.jsx';
-import { paginar } from '../formato.js';
+import { dinero, paginar } from '../formato.js';
 
 const ROLES = [
   ['mesero', 'Mesero'],
-  ['bartender', 'Bartender'],
+  ['bartender', 'Auxiliar de barra'],
   ['cajero', 'Cajero'],
   ['admin', 'Administrador'],
+  ['personal', 'Personal por día (sin acceso a la app)'],
 ];
+// Se les paga un valor por noche trabajada (en la nómina); el personal por día no entra a la app
+const PAGO_DIA = ['bartender', 'personal'];
 const nombreRol = Object.fromEntries(ROLES);
 const cuando = (f) => new Date(f).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' });
 const equipo = (n) => ['iPhone', 'iPad', 'Android', 'Windows', 'Mac'].find((e) => n?.includes(e)) ?? 'Otro';
-const VACIO = { nombre: '', rol: 'mesero', pin: '' };
+const VACIO = { nombre: '', rol: 'mesero', pin: '', cargo: '', pago_dia: '' };
 
 export default function Usuarios() {
   const [usuarios, setUsuarios] = useState([]);
@@ -39,7 +42,7 @@ export default function Usuarios() {
   function abrir(u) {
     setError('');
     setEditando(u ? u.id : 'nuevo');
-    setDatos(u ? { nombre: u.nombre, rol: u.rol, pin: '', reactivar: !u.activo } : VACIO);
+    setDatos(u ? { nombre: u.nombre, rol: u.rol, pin: '', cargo: u.cargo ?? '', pago_dia: u.pago_dia ?? '', reactivar: !u.activo, rolAntes: u.rol } : VACIO);
   }
 
   async function hacer(fn) {
@@ -55,11 +58,15 @@ export default function Usuarios() {
 
   function guardar(e) {
     e.preventDefault();
-    const { nombre, rol, pin, reactivar } = datos;
-    if (editando === 'nuevo') return hacer(() => api.post('/usuarios', { nombre, rol, pin }));
-    const cambios = { nombre, rol, ...(pin && { pin }), ...(reactivar && { activo: true }) };
+    const { nombre, rol, pin, reactivar, cargo, pago_dia } = datos;
+    const extra = rol === 'personal' ? { cargo, pago_dia } : PAGO_DIA.includes(rol) ? { pago_dia } : {};
+    if (editando === 'nuevo') return hacer(() => api.post('/usuarios', { nombre, rol, pin, ...extra }));
+    const cambios = { nombre, rol, ...extra, ...(pin && { pin }), ...(reactivar && { activo: true }) };
     return hacer(() => api.patch(`/usuarios/${editando}`, cambios));
   }
+
+  // PIN obligatorio: usuario nuevo, reactivado, o personal que pasa a entrar a la app
+  const pideClave = editando === 'nuevo' || datos.reactivar || (datos.rolAntes === 'personal' && datos.rol !== 'personal');
 
   const formulario = (
     <form className="tarjeta" onSubmit={guardar}>
@@ -74,24 +81,40 @@ export default function Usuarios() {
           <option key={valor} value={valor}>{texto}</option>
         ))}
       </select>
-      <label className="pequeno tenue" htmlFor="u-pin">
-        {editando === 'nuevo' || datos.reactivar ? 'PIN (6 dígitos)' : 'PIN nuevo (déjalo vacío para no cambiarlo)'}
-      </label>
-      <input
-        id="u-pin"
-        className="campo"
-        type="password"
-        inputMode="numeric"
-        autoComplete="new-password"
-        maxLength={6}
-        value={datos.pin}
-        onChange={(e) => setDatos({ ...datos, pin: e.target.value.replace(/\D/g, '') })}
-      />
+      {datos.rol === 'personal' && (
+        <>
+          <label className="pequeno tenue" htmlFor="u-cargo">Cargo</label>
+          <input id="u-cargo" className="campo" placeholder="DJ, seguridad, aseo…" value={datos.cargo} onChange={(e) => setDatos({ ...datos, cargo: e.target.value })} />
+        </>
+      )}
+      {PAGO_DIA.includes(datos.rol) && (
+        <>
+          <label className="pequeno tenue" htmlFor="u-pago">Valor por noche trabajada</label>
+          <input id="u-pago" className="campo" type="number" min="0" step="1000" inputMode="numeric" placeholder="$" value={datos.pago_dia} onChange={(e) => setDatos({ ...datos, pago_dia: e.target.value })} />
+        </>
+      )}
+      {datos.rol !== 'personal' && (
+        <>
+          <label className="pequeno tenue" htmlFor="u-pin">
+            {pideClave ? 'PIN (6 dígitos)' : 'PIN nuevo (déjalo vacío para no cambiarlo)'}
+          </label>
+          <input
+            id="u-pin"
+            className="campo"
+            type="password"
+            inputMode="numeric"
+            autoComplete="new-password"
+            maxLength={6}
+            value={datos.pin}
+            onChange={(e) => setDatos({ ...datos, pin: e.target.value.replace(/\D/g, '') })}
+          />
+        </>
+      )}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="fila">
         <button
           className="boton principal chico"
-          disabled={!datos.nombre.trim() || ((editando === 'nuevo' || datos.reactivar) ? datos.pin.length !== 6 : datos.pin.length % 6 !== 0)}
+          disabled={!datos.nombre.trim() || (datos.rol !== 'personal' && (pideClave ? datos.pin.length !== 6 : datos.pin.length % 6 !== 0))}
         >
           {datos.reactivar ? 'Reactivar' : 'Guardar'}
         </button>
@@ -123,7 +146,8 @@ export default function Usuarios() {
               <div className="crece">
                 <div className="negrita">{u.nombre}</div>
                 <div className="tenue pequeno">
-                  {nombreRol[u.rol]}
+                  {u.rol === 'personal' ? u.cargo || 'Personal por día' : nombreRol[u.rol]}
+                  {u.pago_dia != null && ` · ${dinero(u.pago_dia)} por noche`}
                   {!u.activo && ' · desactivado'}
                 </div>
                 {u.activo && u.pin_viejo && <div className="ambar pequeno">No puede entrar: asígnale un PIN de 6 dígitos</div>}

@@ -302,13 +302,13 @@ function Producto({ producto, carta, hacer, onPaquete }) {
         stock_minimo: String(producto.stock_minimo / porUnidad),
       }),
     });
-    setReceta(directo ? [] : null);
+    setReceta(null);
     setEditando(true);
-    if (directo) return;
     try {
       const [r, i] = await Promise.all([api.get(`/carta/productos/${producto.id}/receta`), api.get('/insumos')]);
-      setInsumos(i.data);
-      setReceta(r.data.map(({ insumo_id, cantidad }) => ({ insumo_id, cantidad: String(cantidad) })));
+      // En un producto directo, lo editable son sus acompañantes (su propio stock va aparte)
+      setInsumos(directo ? i.data.filter((x) => x.id !== producto.insumo_id) : i.data);
+      setReceta(r.data.filter((x) => !directo || x.acompanante).map(({ insumo_id, cantidad }) => ({ insumo_id, cantidad: String(cantidad) })));
     } catch (err) {
       hacer(() => Promise.reject(err));
     }
@@ -319,7 +319,7 @@ function Producto({ producto, carta, hacer, onPaquete }) {
     const items = receta.filter((r) => r.insumo_id);
     const ok = await hacer(async () => {
       await api.patch(`/carta/productos/${producto.id}`, { ...datos, categoria_id: Number(datos.categoria_id) });
-      if (!directo) await api.put(`/carta/productos/${producto.id}/receta`, { items });
+      await api.put(`/carta/productos/${producto.id}/${directo ? 'acompanantes' : 'receta'}`, { items });
     });
     if (ok) setEditando(false);
   }
@@ -327,6 +327,47 @@ function Producto({ producto, carta, hacer, onPaquete }) {
   const cambiarLinea = (i, cambio) => setReceta(receta.map((r, j) => (j === i ? { ...r, ...cambio } : r)));
   const insumo = (id) => insumos.find((x) => x.id === Number(id));
   const costoReceta = (receta ?? []).reduce((suma, r) => suma + (Number(r.cantidad) || 0) * (insumo(r.insumo_id)?.costo_unidad ?? 0), 0);
+
+  const editorReceta = (
+    <>
+      {!receta ? (
+      <p className="tenue pequeno">Cargando receta…</p>
+    ) : (
+      <>
+        {receta.map((r, i) => (
+          <div className="fila" key={i}>
+            <label className="oculto" htmlFor={`ri-${producto.id}-${i}`}>Insumo</label>
+            <select id={`ri-${producto.id}-${i}`} className="campo" value={r.insumo_id} onChange={(e) => cambiarLinea(i, { insumo_id: Number(e.target.value) })}>
+              <option value="">Elige un insumo…</option>
+              {insumos.map((x) => (
+                <option key={x.id} value={x.id}>{x.nombre}</option>
+              ))}
+            </select>
+            <label className="oculto" htmlFor={`rc-${producto.id}-${i}`}>Cantidad</label>
+            <input
+              id={`rc-${producto.id}-${i}`}
+              className="campo numero"
+              type="number"
+              min="0"
+              step="any"
+              inputMode="decimal"
+              value={r.cantidad}
+              onChange={(e) => cambiarLinea(i, { cantidad: e.target.value })}
+            />
+            <span className="tenue pequeno unidad">{insumo(r.insumo_id)?.unidad === 'unidad' ? 'unid.' : insumo(r.insumo_id)?.unidad}</span>
+            <button type="button" className="enlace" onClick={() => setReceta(receta.filter((_, j) => j !== i))} aria-label={directo ? 'Quitar acompañante' : 'Quitar insumo'}>
+              ✕
+            </button>
+          </div>
+        ))}
+        {!receta.length && <p className="tenue pequeno">{directo ? 'No incluye nada: se sirve sola.' : 'Sin receta: se vende sin descontar inventario.'}</p>}
+        <button type="button" className="boton borde chico" onClick={() => setReceta([...receta, { insumo_id: '', cantidad: '' }])}>
+          {directo ? '+ Agregar acompañante' : '+ Agregar insumo'}
+        </button>
+      </>
+    )}
+    </>
+  );
 
   if (editando) {
     return (
@@ -354,6 +395,9 @@ function Producto({ producto, carta, hacer, onPaquete }) {
             <label className="pequeno tenue" htmlFor={`pmi-${producto.id}`}>Avisar cuando queden menos de ({nombreUnidad === 'botella' ? 'botellas' : 'unidades'})</label>
             <input id={`pmi-${producto.id}`} className="campo" type="number" min="0" step="any" inputMode="decimal" value={datos.stock_minimo} onChange={(e) => setDatos({ ...datos, stock_minimo: e.target.value })} />
             <p className="tenue pequeno">El stock se carga y se corrige en Admin → Inventario (compras y conteos).</p>
+            <div className="negrita receta-titulo">Incluye (se sirve con cada {nombreUnidad}, sin cobrarlo)</div>
+            <p className="tenue pequeno">Ej.: 2 Gatorade con cada botella. Se descuentan del inventario al venderla.</p>
+            {editorReceta}
           </>
         ) : (
           <>
@@ -361,42 +405,7 @@ function Producto({ producto, carta, hacer, onPaquete }) {
               <span>Receta (por cada unidad vendida)</span>
               {receta && <span className="tenue pequeno">costo {dinero(costoReceta)}</span>}
             </div>
-            {!receta ? (
-              <p className="tenue pequeno">Cargando receta…</p>
-            ) : (
-              <>
-                {receta.map((r, i) => (
-                  <div className="fila" key={i}>
-                    <label className="oculto" htmlFor={`ri-${producto.id}-${i}`}>Insumo</label>
-                    <select id={`ri-${producto.id}-${i}`} className="campo" value={r.insumo_id} onChange={(e) => cambiarLinea(i, { insumo_id: Number(e.target.value) })}>
-                      <option value="">Elige un insumo…</option>
-                      {insumos.map((x) => (
-                        <option key={x.id} value={x.id}>{x.nombre}</option>
-                      ))}
-                    </select>
-                    <label className="oculto" htmlFor={`rc-${producto.id}-${i}`}>Cantidad</label>
-                    <input
-                      id={`rc-${producto.id}-${i}`}
-                      className="campo numero"
-                      type="number"
-                      min="0"
-                      step="any"
-                      inputMode="decimal"
-                      value={r.cantidad}
-                      onChange={(e) => cambiarLinea(i, { cantidad: e.target.value })}
-                    />
-                    <span className="tenue pequeno unidad">{insumo(r.insumo_id)?.unidad === 'unidad' ? 'unid.' : insumo(r.insumo_id)?.unidad}</span>
-                    <button type="button" className="enlace" onClick={() => setReceta(receta.filter((_, j) => j !== i))} aria-label="Quitar insumo">
-                      ✕
-                    </button>
-                  </div>
-                ))}
-                {!receta.length && <p className="tenue pequeno">Sin receta: se vende sin descontar inventario.</p>}
-                <button type="button" className="boton borde chico" onClick={() => setReceta([...receta, { insumo_id: '', cantidad: '' }])}>
-                  + Agregar insumo
-                </button>
-              </>
-            )}
+            {editorReceta}
           </>
         )}
 

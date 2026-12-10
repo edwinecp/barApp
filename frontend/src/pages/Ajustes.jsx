@@ -70,6 +70,19 @@ export default function Ajustes() {
               onCambio={(tipo, valor) => cambiar({ liquidacion_tipo: tipo, liquidacion_valor: valor })}
             />
           </section>
+          <section className="tarjeta">
+            <div className="negrita grande-texto">Pago del cajero</div>
+            <p className="tenue pequeno">
+              Por noche: un % de toda la venta de la noche (sin propinas) o un valor fijo. Los auxiliares de barra y el personal por día
+              tienen su valor en Usuarios.
+            </p>
+            <FormaDePago
+              id="ajustes-cajero"
+              tipo={f.cajero_tipo}
+              valor={f.cajero_valor}
+              onCambio={(tipo, valor) => cambiar({ cajero_tipo: tipo, cajero_valor: valor })}
+            />
+          </section>
           <button className="boton principal ancho">Guardar</button>
         </form>
       )}
