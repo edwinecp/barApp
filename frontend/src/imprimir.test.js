@@ -27,8 +27,10 @@ test('precuenta: totales, descuento, propina 10 % redondeada, sin anulados', () 
   assert.ok(t.includes('Descuento 10%') && t.includes('-$29.000'));
   assert.ok(t.includes('$26.100')); // 10 % de 261.000
   assert.ok(t.includes('$287.100')); // 261.000 + 26.100
-  assert.match(t, /TOTAL<\/span><span>\$261\.000/); // el total no incluye la propina: el cliente decide
-  assert.ok(t.includes('SÍ ( )') && t.includes('Superintendencia de Industria y Comercio'));
+  assert.match(t, /Sub Total<\/span><span>\$261\.000/);
+  assert.match(t, /Propina voluntaria 10%<\/span><span>\$26\.100/);
+  assert.match(t, /TOTAL<\/span><span>\$287\.100/); // con la propina voluntaria
+  assert.ok(!t.includes('SÍ ( )') && !t.includes('Otro valor') && t.includes('Superintendencia de Industria y Comercio'));
   assert.ok(t.includes('(2x1)') && t.includes('(cortesía)'));
   assert.ok(!t.includes('Anulado'));
   assert.ok(t.includes('no es una factura'));
@@ -40,7 +42,8 @@ test('precuenta: totales, descuento, propina 10 % redondeada, sin anulados', () 
 test('precuenta sin propina', () => {
   const t = precuenta(cuenta, 0);
   assert.ok(t.includes('$261.000</span></div>'));
-  assert.ok(!t.includes('Propina sugerida') && !t.includes('SÍ ( )'));
+  assert.match(t, /TOTAL<\/span><span>\$261\.000/);
+  assert.ok(!t.includes('Propina') && !t.includes('Sub Total'));
 });
 
 test('ticket de prueba: no es venta, trae el recuadro de ancho y tildes', () => {
