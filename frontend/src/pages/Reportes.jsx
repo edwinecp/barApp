@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { puede } from '../sesion.js';
-import { dinero, existencias, fechaCorta, nocheDe, nombreMetodo, sumarDias } from '../formato.js';
+import { dinero, existencias, fechaCorta, nocheDe, nombreMetodo, paginar, sumarDias } from '../formato.js';
+import Paginador from '../Paginador.jsx';
 
 const TIPO_DESCUENTO = { descuento: 'Descuentos a cuentas', cortesia: 'Cortesías', promo: 'Promociones y 2x1' };
 
@@ -340,39 +341,64 @@ function Indicador({ titulo, valor, detalle, alerta }) {
   );
 }
 
-// Como el cuaderno del bar: por producto, cuánto había, entró, se vendió y quedó (aunque no haya habido turnos)
+// Como el cuaderno del bar: por producto, cuánto había, entró, se vendió y quedó (aunque no haya habido turnos).
+// Tabla compacta y paginada: por defecto solo lo que se movió en el período, para no tapar los demás reportes.
 function MovimientoInventario({ d, sufijo }) {
-  const movidos = d.movimiento.filter((i) => i.inicial || i.entradas || i.vendido || i.mermas || i.ajustes || i.final);
-  // En el CSV, botellas con decimales para licores; unidades tal cual
+  const [ver, setVer] = useState('movidos');
+  const [pagina, setPagina] = useState(0);
+  const conStock = d.movimiento.filter((i) => i.inicial || i.entradas || i.vendido || i.mermas || i.ajustes || i.final);
+  const movidos = conStock.filter((i) => i.entradas || i.vendido || i.mermas || i.ajustes);
+  const lista = ver === 'movidos' ? [...movidos].sort((a, b) => b.vendido / (b.contenido || 1) - a.vendido / (a.contenido || 1)) : conStock;
+  const hoja = paginar(lista, pagina);
+  // Botellas (con decimales si hay abiertas) para licores; unidades tal cual
   const cant = (i, n) => (i.contenido ? Math.round((n / i.contenido) * 100) / 100 : n);
+  const num = (i, n) => (n ? cant(i, n).toLocaleString('es-CO') : '·');
   return (
     <Seccion
       titulo="Movimiento de inventario"
-      csv={() => descargarCSV(`movimiento_inventario_${sufijo}`, movidos, [
+      csv={() => descargarCSV(`movimiento_inventario_${sufijo}`, conStock, [
         ['Producto', (i) => i.nombre], ['Inicial', (i) => cant(i, i.inicial)], ['Entradas', (i) => cant(i, i.entradas)],
         ['Vendido', (i) => cant(i, i.vendido)], ['Mermas', (i) => cant(i, i.mermas)], ['Ajustes', (i) => cant(i, i.ajustes)],
         ['Final', (i) => cant(i, i.final)], ['Unidad', (i) => (i.contenido ? 'botellas' : i.unidad)],
       ])}
-    >
-      {!movidos.length && <p className="tenue pequeno">No hay inventario ni movimientos en estas fechas.</p>}
-      {movidos.map((i) => (
-        <div key={i.id} className="fila-precio pequeno renglon">
-          <span>
-            {i.nombre}
-            <br />
-            <span className="tenue">
-              Inicial {existencias(i.inicial, i.unidad, i.contenido)}
-              {i.entradas !== 0 && ` · entradas ${existencias(i.entradas, i.unidad, i.contenido)}`}
-              {i.vendido !== 0 && ` · vendido ${existencias(i.vendido, i.unidad, i.contenido)}`}
-              {i.mermas !== 0 && ` · mermas ${existencias(i.mermas, i.unidad, i.contenido)}`}
-              {i.ajustes !== 0 && ` · ajustes ${i.ajustes > 0 ? '+' : ''}${existencias(i.ajustes, i.unidad, i.contenido)}`}
-            </span>
-          </span>
-          <span className="negrita">{existencias(i.final, i.unidad, i.contenido)}</span>
+      extra={
+        <div className="pestanas">
+          {[['movidos', `Con movimiento (${movidos.length})`], ['todos', `Todo (${conStock.length})`]].map(([v, t]) => (
+            <button key={v} className={ver === v ? 'chip activo' : 'chip'} aria-pressed={ver === v} onClick={() => { setVer(v); setPagina(0); }}>{t}</button>
+          ))}
         </div>
-      ))}
+      }
+    >
+      {!lista.length ? (
+        <p className="tenue pequeno">{ver === 'movidos' ? 'Nada se movió en estas fechas.' : 'No hay inventario.'}</p>
+      ) : (
+        <table className="kardex">
+          <thead>
+            <tr>
+              <th scope="col">Producto</th>
+              <th scope="col"><abbr title="Inicial">Ini.</abbr></th>
+              <th scope="col">Entró</th>
+              <th scope="col"><abbr title="Vendido">Vend.</abbr></th>
+              <th scope="col"><abbr title="Ajustes y mermas">Aj.</abbr></th>
+              <th scope="col">Final</th>
+            </tr>
+          </thead>
+          <tbody>
+            {hoja.items.map((i) => (
+              <tr key={i.id}>
+                <th scope="row">{i.nombre}{i.contenido && <span className="tenue"> (bot.)</span>}</th>
+                <td>{num(i, i.inicial)}</td>
+                <td>{num(i, i.entradas)}</td>
+                <td className={i.vendido ? 'ambar' : ''}>{num(i, i.vendido)}</td>
+                <td>{i.ajustes - i.mermas > 0 ? '+' : ''}{num(i, i.ajustes - i.mermas)}</td>
+                <td className="negrita">{num(i, i.final)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <Paginador pagina={hoja.pagina} paginas={hoja.paginas} onCambio={setPagina} />
     </Seccion>
-
   );
 }
 
