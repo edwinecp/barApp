@@ -52,10 +52,14 @@ export default function Mesas() {
   const cargarListos = useCallback(async () => {
     try {
       const { data } = await api.get('/barra');
-      const nuevos = data.listos.filter((g) => vistos.current && !vistos.current.has(g.cuenta_id));
+      // Cada quien ve solo lo que pidió (el que lo lleva a la mesa)
+      const mios = data.listos
+        .map((g) => ({ ...g, items: g.items.filter((i) => i.pedido_por === getUsuario()?.id) }))
+        .filter((g) => g.items.length);
+      const nuevos = mios.filter((g) => vistos.current && !vistos.current.has(g.cuenta_id));
       if (nuevos.length) navigator.vibrate?.([200, 100, 200]); // avisa en el celular del mesero
-      vistos.current = new Set(data.listos.map((g) => g.cuenta_id));
-      setListos(data.listos);
+      vistos.current = new Set(mios.map((g) => g.cuenta_id));
+      setListos(mios);
     } catch (e) {
       setError(mensajeError(e));
     }

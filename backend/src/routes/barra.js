@@ -19,7 +19,7 @@ function agrupar(filas) {
         items: [],
       });
     }
-    grupos.get(f.cuenta_id).items.push({ id: f.id, producto: f.producto, cantidad: f.cantidad, nota: f.nota });
+    grupos.get(f.cuenta_id).items.push({ id: f.id, producto: f.producto, cantidad: f.cantidad, nota: f.nota, pedido_por: f.creado_por });
   }
   return [...grupos.values()];
 }
@@ -34,7 +34,7 @@ function idsValidos(ids) {
 // GET /api/barra → pedidos pendientes y listos por entregar
 router.get('/', auth(), async (req, res) => {
   const { rows } = await query(`
-    SELECT pi.id, pi.cuenta_id, pi.cantidad, pi.nota, pi.estado, pi.creado_en,
+    SELECT pi.id, pi.cuenta_id, pi.creado_por, pi.cantidad, pi.nota, pi.estado, pi.creado_en,
            p.nombre AS producto,
            COALESCE(m.nombre, c.nombre_cliente) AS destino,
            s.nombre AS salon,
