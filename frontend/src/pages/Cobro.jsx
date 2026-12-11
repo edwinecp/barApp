@@ -133,7 +133,11 @@ export default function Cobro() {
       const { data } = await api.post(`/cuentas/${id}/pagar`, { propina, pagos: validos });
       imprimir(comprobante(data, getUsuario()?.nombre));
       if (validos.some((p) => p.metodo === 'efectivo')) abrirCajon(); // con Nequi, tarjeta, etc. no se abre
-      navigate('/mesas', { replace: true });
+      // Quedan otras cuentas en la mesa: se cobran en el orden que sea, y la mesa se libera con la última
+      if (data.quedan?.length) {
+        const faltan = data.quedan.map((c) => `${c.principal ? 'Mesa' : c.nombre_cliente} (${dinero(c.total)})`).join(', ');
+        navigate(`/cuenta/${data.quedan[0].id}`, { replace: true, state: { aviso: `✓ Cobrado. Para cerrar la mesa falta cobrar: ${faltan}` } });
+      } else navigate('/mesas', { replace: true });
     } catch (e) {
       setError(mensajeError(e));
       setCobrando(false);

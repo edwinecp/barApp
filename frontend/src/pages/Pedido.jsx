@@ -228,6 +228,7 @@ function PedidoCuenta() {
       )}
 
       {error && <p className="error" role="alert">{error}</p>}
+      {!nueva && destinoNuevo?.aviso && <p className="aviso aviso-stock" role="status">{destinoNuevo.aviso}</p>}
       {cerrada && (
         <p className="aviso">
           {cuenta.estado === 'por_cobrar'

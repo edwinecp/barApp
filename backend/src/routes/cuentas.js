@@ -449,14 +449,13 @@ router.post('/:id/pagar', cobran, async (req, res) => {
     throw httpError(400, 'Revisa los medios de pago y los valores');
   }
 
+  let quedan = [];
   await tx(async (db) => {
     await cuentaAbierta(db, req.params.id, req.user);
     const cuenta = await cargarCuenta(req.params.id, db); // mismo cálculo de total y descuento que ve la cajera
     if (!cuenta.items.some((i) => i.estado !== 'anulado')) throw httpError(400, 'La cuenta no tiene consumos');
-    const pendientes = cuenta.clientes.filter((c) => c.id !== cuenta.id);
-    if (cuenta.mesa_id && pendientes.length) {
-      throw httpError(400, `Primero cobra a los demás de esta mesa: ${pendientes.map((c) => c.nombre_cliente).join(', ')}`);
-    }
+    // Los demás de la mesa se pueden cobrar antes o después, en el orden que sea
+    quedan = cuenta.clientes.filter((c) => c.id !== cuenta.id);
     const total = cuenta.total;
     // Si todo fue cortesía o descuento, se cierra en $0 sin medio de pago
     if (!pagos.length && total + propina > 0) throw httpError(400, 'Agrega al menos un medio de pago');
@@ -477,10 +476,19 @@ router.post('/:id/pagar', cobran, async (req, res) => {
       req.params.id,
       cuenta.descuento || null,
     ]);
+    // Se pagó la de la mesa y quedan clientes: la mesa pasa a uno de ellos para que siga ocupada
+    if (cuenta.mesa_id && quedan.length) {
+      const nueva = quedan[0].id;
+      await db.query('UPDATE cuentas SET mesa_id = $2, cuenta_padre_id = NULL WHERE id = $1', [nueva, cuenta.mesa_id]);
+      await db.query(
+        `UPDATE cuentas SET cuenta_padre_id = $1 WHERE cuenta_padre_id = $2 AND estado IN ('abierta', 'por_cobrar')`,
+        [nueva, cuenta.id],
+      );
+    }
   });
 
   avisar(req, 'mesas:update', 'barra:update');
-  res.json(await cargarCuenta(req.params.id));
+  res.json({ ...(await cargarCuenta(req.params.id)), quedan });
 });
 
 export default router;
