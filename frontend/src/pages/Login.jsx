@@ -14,6 +14,7 @@ export default function Login() {
   const [error, setError] = useState('');
   const [cargando, setCargando] = useState(false);
   const navigate = useNavigate();
+  const listo = pin.length === LARGO;
 
   async function entrar(valor) {
     if (cambio && !cambio.nuevo) {
@@ -54,7 +55,7 @@ export default function Login() {
       const digito = /^\d$/.test(e.key) ? e.key : e.code.match(/^Numpad(\d)$/)?.[1]; // teclado numérico aunque no tenga Bloq Num
       if (digito) tecla(digito);
       else if (e.key === 'Backspace') setPin((p) => p.slice(0, -1));
-      else if (e.key === 'Enter' && !cambio && pin.length === 4 && !cargando) entrar(pin);
+      else if (e.key === 'Enter' && listo && !cargando) entrar(pin);
       else return;
       e.preventDefault();
     }
@@ -98,15 +99,12 @@ export default function Login() {
         <button className="tecla" onClick={() => tecla('0')} disabled={cargando}>
           0
         </button>
-        {/* Los PIN de 4 dígitos de antes: el administrador entra una última vez y lo cambia */}
-        {!cambio && pin.length === 4 ? (
-          <button className="tecla fantasma" aria-label="Entrar con PIN de 4 dígitos" onClick={() => entrar(pin)} disabled={cargando}>
-            ✓
-          </button>
-        ) : (
-          <span />
-        )}
+        {/* Con 6 dígitos entra solo; el ✓ queda a la vista para volver a intentar si falló la conexión */}
+        <button className="tecla entrar" aria-label="Entrar" onClick={() => entrar(pin)} disabled={cargando || !listo}>
+          ✓
+        </button>
       </div>
+      {cargando && <p className="tenue centro" role="status">Entrando…</p>}
       <Firma />
     </main>
   );

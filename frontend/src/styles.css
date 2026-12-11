@@ -73,6 +73,8 @@ hr { border: 0; border-top: 1px solid #2e2823; margin: 6px 0; }
 .teclado { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 16px; }
 .tecla { height: 72px; border-radius: 36px; border: none; background: var(--superficie-2); font: 600 26px 'Space Grotesk', sans-serif; }
 .tecla.fantasma { background: transparent; color: var(--tenue); }
+.tecla.entrar { background: var(--ambar); color: #14110f; }
+.tecla.entrar:disabled { background: var(--superficie-2); color: var(--tenue); opacity: 0.5; }
 
 /* ---------- Pestañas ---------- */
 .buscador { position: relative; display: flex; }
