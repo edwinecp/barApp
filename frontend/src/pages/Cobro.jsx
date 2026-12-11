@@ -161,7 +161,7 @@ export default function Cobro() {
         <div className="crece">
           <h1 className="titulo">Cobrar · {destino}</h1>
           <div className="tenue pequeno">
-            {cuenta.salon_nombre} · {items.length} productos · {getUsuario()?.nombre}
+            {cuenta.salon_nombre} · {items.length} productos · Mesero: <b>{cuenta.mesero_nombre ?? '—'}</b>
           </div>
         </div>
       </header>
