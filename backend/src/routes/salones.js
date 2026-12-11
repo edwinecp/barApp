@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { query, ZONA } from '../db.js';
-import { auth } from '../auth.js';
+import { auth, SALON_HOY } from '../auth.js';
 import { httpError, avisar } from '../errores.js';
 
 const router = Router();
@@ -14,7 +14,11 @@ const TOTAL_CUENTA = `
 
 // GET /api/salones → salones con sus mesas (y la cuenta abierta de cada una)
 router.get('/', auth(), async (req, res) => {
-  const salones = (await query('SELECT id, nombre, orden, activo FROM salones ORDER BY orden, nombre')).rows;
+  const salones = (
+    await query(`SELECT s.id, s.nombre, s.orden, s.activo,
+                   (SELECT u.nombre FROM usuarios u WHERE ${SALON_HOY.replaceAll('salon_', 'u.salon_')} = s.id AND u.activo AND u.rol = 'mesero' LIMIT 1) AS mesero_hoy
+            FROM salones s ORDER BY s.orden, s.nombre`)
+  ).rows;
 
   const mesas = (
     await query(`

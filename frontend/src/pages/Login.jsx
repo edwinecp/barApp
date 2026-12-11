@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { guardarSesion, inicioPara } from '../sesion.js';
 import { BAR } from '../bar.js';
+import { version } from '../../package.json';
 
 const LARGO = 6;
 const TECLAS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
@@ -91,6 +92,7 @@ export default function Login() {
           <span />
         )}
       </div>
+      <p className="tenue pequeno centro">Versión {version.replace(/\.0$/, '')}</p>
     </main>
   );
 }

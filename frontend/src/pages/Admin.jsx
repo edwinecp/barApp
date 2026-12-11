@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { version } from '../../package.json';
 
 // Menú de administración. Cada paso de la Fase 2 agrega aquí su pantalla.
 const PANTALLAS = [
@@ -32,6 +33,7 @@ export default function Admin() {
           </Link>
         ))}
       </nav>
+      <p className="tenue pequeno centro">BaresApp · versión {version.replace(/\.0$/, '')}</p>
     </main>
   );
 }

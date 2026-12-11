@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import 'dotenv/config';
 import http from 'node:http';
 import express from 'express';
@@ -49,7 +50,8 @@ app.use((req, res, next) => {
 });
 app.use(express.json());
 
-app.get('/api/salud', (req, res) => res.json({ ok: true, version: process.env.RENDER_GIT_COMMIT?.slice(0, 7) })); // para saber qué quedó publicado
+const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+app.get('/api/salud', (req, res) => res.json({ ok: true, version, commit: process.env.RENDER_GIT_COMMIT?.slice(0, 7) })); // para saber qué quedó publicado
 app.use('/api/auth', authRoutes);
 app.use('/api/salones', salonesRoutes);
 app.use('/api/carta', cartaRoutes);

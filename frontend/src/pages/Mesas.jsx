@@ -153,8 +153,9 @@ export default function Mesas() {
         {salones
           .filter((s) => s.activo)
           .map((s) => (
-            <button key={s.id} className="boton borde ancho" onClick={() => elegirMiSalon(s)}>
+            <button key={s.id} className="boton borde ancho" onClick={() => elegirMiSalon(s)} disabled={Boolean(s.mesero_hoy)}>
               {s.nombre}
+              {s.mesero_hoy && <span className="tenue pequeno"> · lo tiene {s.mesero_hoy}</span>}
             </button>
           ))}
       </main>

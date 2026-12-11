@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { auth, dispositivoDe, SALON_HOY, tokenDispositivo, tokenSesion } from '../auth.js';
-import { nocheDe, query } from '../db.js';
+import { nocheDe, query, tx } from '../db.js';
 import { httpError } from '../errores.js';
 import { devolver, gastar, ipDe } from '../limite.js';
 import { cifrarPin } from '../pin.js';
@@ -71,10 +71,19 @@ router.post('/login', async (req, res) => {
 // PUT /api/auth/salon  { salon_id } → el mesero elige dónde trabaja esta noche (solo el admin lo puede liberar)
 router.put('/salon', auth(['mesero']), async (req, res) => {
   if (req.user.salon_id) throw httpError(400, 'Ya elegiste salón para esta noche: si te equivocaste, pídele al administrador que lo libere');
-  const { rows } = await query('SELECT id, nombre FROM salones WHERE id = $1 AND activo', [req.body?.salon_id]);
-  if (!rows[0]) throw httpError(400, 'Elige un salón');
-  await query(`UPDATE usuarios SET salon_id = $2, salon_noche = ${nocheDe('now()')} WHERE id = $1`, [req.user.id, rows[0].id]);
-  res.json({ salon_id: rows[0].id, salon_nombre: rows[0].nombre });
+  const salon = await tx(async (db) => {
+    const { rows } = await db.query('SELECT id, nombre FROM salones WHERE id = $1 AND activo', [req.body?.salon_id]);
+    if (!rows[0]) throw httpError(400, 'Elige un salón');
+    await db.query('SELECT pg_advisory_xact_lock(4242, $1)', [rows[0].id]); // dos meseros eligiendo el mismo salón a la vez
+    // Un salón es de un solo mesero por noche
+    const otro = (
+      await db.query(`SELECT nombre FROM usuarios WHERE ${SALON_HOY} = $1 AND id <> $2 AND activo AND rol = 'mesero'`, [rows[0].id, req.user.id])
+    ).rows[0];
+    if (otro) throw httpError(400, `${rows[0].nombre} ya lo tiene ${otro.nombre} esta noche`);
+    await db.query(`UPDATE usuarios SET salon_id = $2, salon_noche = ${nocheDe('now()')} WHERE id = $1`, [req.user.id, rows[0].id]);
+    return rows[0];
+  });
+  res.json({ salon_id: salon.id, salon_nombre: salon.nombre });
 });
 
 export default router;
