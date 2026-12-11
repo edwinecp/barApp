@@ -239,7 +239,7 @@ router.post('/:id/pedir-cuenta', atienden, async (req, res) => {
 });
 
 // POST /api/cuentas/:id/impresa → se imprimió para entregarla (la mesa se ve en verde)
-router.post('/:id/impresa', atienden, async (req, res) => {
+router.post('/:id/impresa', cobran, async (req, res) => {
   await tx(async (db) => {
     await cuentaAbierta(db, req.params.id, req.user);
     await db.query('UPDATE cuentas SET impresa_en = now() WHERE id = $1', [req.params.id]);
