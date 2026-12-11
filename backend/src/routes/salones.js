@@ -16,8 +16,11 @@ const TOTAL_CUENTA = `
 router.get('/', auth(), async (req, res) => {
   const salones = (
     await query(`SELECT s.id, s.nombre, s.orden, s.activo, s.solo_caja,
-                   (SELECT u.nombre FROM usuarios u WHERE ${SALON_HOY.replaceAll('salon_', 'u.salon_')} = s.id AND u.activo AND u.rol = 'mesero' LIMIT 1) AS mesero_hoy
-            FROM salones s ORDER BY s.orden, s.nombre`)
+                   m.nombre AS mesero_hoy, m.id AS mesero_hoy_id
+            FROM salones s
+            LEFT JOIN LATERAL (SELECT u.id, u.nombre FROM usuarios u
+                               WHERE ${SALON_HOY.replaceAll('salon_', 'u.salon_')} = s.id AND u.activo AND u.rol = 'mesero' LIMIT 1) m ON true
+            ORDER BY s.orden, s.nombre`)
   ).rows;
 
   const mesas = (

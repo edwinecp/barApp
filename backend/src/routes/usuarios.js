@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { query } from '../db.js';
 import { auth, SALON_HOY } from '../auth.js';
-import { httpError } from '../errores.js';
+import { httpError, avisar } from '../errores.js';
 import { cifrarPin } from '../pin.js';
 
 const router = Router();
@@ -24,9 +24,11 @@ router.get('/', auth(['admin']), async (req, res) => {
   res.json((await query(`SELECT ${CAMPOS} FROM usuarios ORDER BY activo DESC, nombre`)).rows);
 });
 
-// DELETE /api/usuarios/:id/salon → el mesero puede volver a elegir salón esta noche (si se equivocó)
-router.delete('/:id/salon', auth(['admin']), async (req, res) => {
-  await query('UPDATE usuarios SET salon_id = NULL, salon_noche = NULL WHERE id = $1', [req.params.id]);
+// DELETE /api/usuarios/:id/salon → el mesero puede volver a elegir salón esta noche (si se equivocó).
+// El cajero también, para no tener que llamar al administrador.
+router.delete('/:id/salon', auth(['admin', 'cajero']), async (req, res) => {
+  await query(`UPDATE usuarios SET salon_id = NULL, salon_noche = NULL WHERE id = $1 AND rol = 'mesero'`, [req.params.id]);
+  avisar(req, 'mesas:update');
   res.json({ ok: true });
 });
 

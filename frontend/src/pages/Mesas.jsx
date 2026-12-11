@@ -36,6 +36,9 @@ export default function Mesas() {
         puede('admin', 'cajero') ? api.get('/inventario/alertas') : { data: [] },
       ]);
       setSalones(s.data);
+      // El salón del mesero lo dice el servidor: si caja se lo libera, vuelve a elegir sin salir
+      const yo = getUsuario();
+      if (yo?.rol === 'mesero') setMiSalon(s.data.find((x) => x.mesero_hoy_id === yo.id)?.id ?? null);
       setTurno(t.data);
       setAlertas(a.data);
       setError('');
@@ -116,6 +119,16 @@ export default function Mesas() {
     }
   }
 
+  async function liberarSalon(s) {
+    if (!window.confirm(`¿Liberar ${s.nombre}? ${s.mesero_hoy} tendrá que elegir salón de nuevo.`)) return;
+    try {
+      await api.delete(`/usuarios/${s.mesero_hoy_id}/salon`);
+      cargar();
+    } catch (e) {
+      setError(mensajeError(e));
+    }
+  }
+
   function tocarMesa(mesa) {
     if (ajena(mesa)) return setError(`La mesa ${mesa.nombre} la atiende otro mesero`);
     if (mesa.cuenta_id) irACuenta(mesa.cuenta_id, mesa.cuenta_estado);
@@ -148,7 +161,7 @@ export default function Mesas() {
             <h1 className="titulo">¿En qué salón trabajas hoy?</h1>
           </div>
         </header>
-        <p className="tenue">Solo vas a ver y atender las mesas de ese salón. Queda fijo toda la noche: si te equivocas, pídele al administrador que lo libere.</p>
+        <p className="tenue">Solo vas a ver y atender las mesas de ese salón. Queda fijo toda la noche: si te equivocas, pídele a caja que lo libere.</p>
         {error && <p className="error" role="alert">{error}</p>}
         {salones
           .filter((s) => s.activo && !s.solo_caja)
@@ -239,6 +252,15 @@ export default function Mesas() {
         <span><i className="dot impresa" /> Cuenta impresa</span>
         <span><i className="dot reservada" /> Reservada</span>
       </div>
+
+      {puede('admin', 'cajero') && salon?.mesero_hoy && (
+        <p className="tenue pequeno">
+          Mesero hoy: {salon.mesero_hoy} ·{' '}
+          <button className="enlace ambar" onClick={() => liberarSalon(salon)}>
+            Liberar salón
+          </button>
+        </p>
+      )}
 
       {error && <p className="error" role="alert">{error}</p>}
       {turno === null && (
