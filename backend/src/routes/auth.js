@@ -78,7 +78,7 @@ router.post('/login', async (req, res) => {
 router.put('/salon', auth(['mesero']), async (req, res) => {
   if (req.user.salon_id) throw httpError(400, 'Ya elegiste salón para esta noche: si te equivocaste, pídele al administrador que lo libere');
   const salon = await tx(async (db) => {
-    const { rows } = await db.query('SELECT id, nombre FROM salones WHERE id = $1 AND activo', [req.body?.salon_id]);
+    const { rows } = await db.query('SELECT id, nombre FROM salones WHERE id = $1 AND activo AND NOT solo_caja', [req.body?.salon_id]);
     if (!rows[0]) throw httpError(400, 'Elige un salón');
     await db.query('SELECT pg_advisory_xact_lock(4242, $1)', [rows[0].id]); // dos meseros eligiendo el mismo salón a la vez
     // Un salón es de un solo mesero por noche

@@ -154,7 +154,7 @@ function Fondo({ personas }) {
         <span className="negrita grande-texto ambar">{dinero(fondo.saldo)}</span>
       </div>
       <p className="tenue pequeno">
-        Lo que se aparta de las propinas de los meseros al liquidarlos (el % está en Ajustes), para el personal de aseo y servicios varios.
+        Lo que se aparta de las propinas de los meseros al liquidarlos (el % está en Ajustes) más toda la propina de mostrador, para el personal de aseo y servicios varios.
       </p>
       <form className="formulario" onSubmit={repartir}>
         <label className="oculto" htmlFor="fondo-persona">A quién</label>

@@ -24,8 +24,9 @@ async function cargarNoche(noche, db = { query }) {
   const meseros = (
     await db.query(
       `WITH c AS (
-         SELECT c.mesero_id, p.monto - p.propina AS venta, p.propina, c.id AS cuenta_id
+         SELECT c.mesero_id, p.monto - p.propina AS venta, CASE WHEN s.solo_caja THEN 0 ELSE p.propina END AS propina, c.id AS cuenta_id
          FROM turnos t JOIN cuentas c ON c.turno_id = t.id JOIN pagos p ON p.cuenta_id = c.id
+         JOIN salones s ON s.id = c.salon_id  -- la propina de mostrador va al fondo, no a quien cobró
          WHERE ${NOCHE} = $1
        ),
        v AS (SELECT mesero_id, SUM(venta) AS ventas, SUM(propina) AS propinas, count(DISTINCT cuenta_id) AS cuentas FROM c GROUP BY mesero_id),
@@ -91,12 +92,15 @@ router.post('/:id/anular', liquidan, async (req, res) => {
 });
 
 // Fondo de propinas del personal: entra lo retenido en cada liquidación vigente y sale lo repartido
-const SALDO = `SELECT (SELECT COALESCE(SUM(fondo), 0) FROM liquidaciones WHERE anulada_en IS NULL)
+// La propina de mostrador entra completa al fondo apenas se cobra
+const MOSTRADOR = `(SELECT COALESCE(SUM(p.propina), 0) FROM pagos p JOIN cuentas c ON c.id = p.cuenta_id JOIN salones s ON s.id = c.salon_id WHERE s.solo_caja)`;
+const ENTRADO = `(SELECT COALESCE(SUM(fondo), 0) FROM liquidaciones WHERE anulada_en IS NULL) + ${MOSTRADOR}`;
+const SALDO = `SELECT ${ENTRADO}
                     - (SELECT COALESCE(SUM(monto), 0) FROM fondo_repartos WHERE anulado_en IS NULL) AS saldo`;
 
 async function cargarFondo(db = { query }) {
   const { saldo } = (await db.query(SALDO)).rows[0];
-  const entrado = (await db.query('SELECT COALESCE(SUM(fondo), 0) AS total FROM liquidaciones WHERE anulada_en IS NULL')).rows[0].total;
+  const entrado = (await db.query(`SELECT ${ENTRADO} AS total`)).rows[0].total;
   const repartos = (
     await db.query(
       `SELECT f.id, f.monto, f.nota, f.creado_en, f.anulado_en, f.anulado_motivo, u.nombre, u.cargo, u.rol

@@ -15,7 +15,7 @@ const TOTAL_CUENTA = `
 // GET /api/salones → salones con sus mesas (y la cuenta abierta de cada una)
 router.get('/', auth(), async (req, res) => {
   const salones = (
-    await query(`SELECT s.id, s.nombre, s.orden, s.activo,
+    await query(`SELECT s.id, s.nombre, s.orden, s.activo, s.solo_caja,
                    (SELECT u.nombre FROM usuarios u WHERE ${SALON_HOY.replaceAll('salon_', 'u.salon_')} = s.id AND u.activo AND u.rol = 'mesero' LIMIT 1) AS mesero_hoy
             FROM salones s ORDER BY s.orden, s.nombre`)
   ).rows;

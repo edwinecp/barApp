@@ -79,7 +79,7 @@ export default function Mesas() {
   }
   useEvento('turno:update', cargar);
 
-  const visibles = salones.filter((s) => s.activo && (!esMesero || s.id === miSalon));
+  const visibles = salones.filter((s) => s.activo && (!esMesero || s.id === miSalon) && !(s.solo_caja && !puede('admin', 'cajero')));
   const salon = visibles.find((s) => s.id === salonId) || visibles[0];
   const todas = visibles.flatMap((s) => s.mesas.filter((m) => m.activa));
   const ocupadas = todas.filter((m) => m.cuenta_id).length;
@@ -151,7 +151,7 @@ export default function Mesas() {
         <p className="tenue">Solo vas a ver y atender las mesas de ese salón. Queda fijo toda la noche: si te equivocas, pídele al administrador que lo libere.</p>
         {error && <p className="error" role="alert">{error}</p>}
         {salones
-          .filter((s) => s.activo)
+          .filter((s) => s.activo && !s.solo_caja)
           .map((s) => (
             <button key={s.id} className="boton borde ancho" onClick={() => elegirMiSalon(s)} disabled={Boolean(s.mesero_hoy)}>
               {s.nombre}

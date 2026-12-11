@@ -37,7 +37,8 @@ CREATE TABLE salones (
   id SERIAL PRIMARY KEY,
   nombre TEXT NOT NULL UNIQUE,          -- Salón principal, VIP, Terraza
   orden INT NOT NULL DEFAULT 0,         -- orden de las pestañas
-  activo BOOLEAN NOT NULL DEFAULT true  -- false = salón cerrado
+  activo BOOLEAN NOT NULL DEFAULT true, -- false = salón cerrado
+  solo_caja BOOLEAN NOT NULL DEFAULT false  -- mostrador: solo caja; su propina va al fondo del personal (022)
 );
 
 CREATE TABLE mesas (
