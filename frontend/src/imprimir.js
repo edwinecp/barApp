@@ -23,7 +23,8 @@ const ENCABEZADO = `
 const fila = (izq, der, clase = '') => `<div class="fila ${clase}"><span>${izq}</span><span>${der}</span></div>`;
 
 // Cuenta para el cliente (antes "precuenta"; no es factura). propina: la sugerida que se muestra (10 % si no se indica)
-export function precuenta(cuenta, propina = Math.round((cuenta.total * 0.1) / 100) * 100) {
+// Encabezado, mesa y detalle de productos: igual en la cuenta y en el comprobante de pago
+function detalle(cuenta, titulo) {
   const destino = cuenta.mesa_nombre ? [`Mesa ${cuenta.mesa_nombre}`, cuenta.nombre_cliente].filter(Boolean).join(' · ') : cuenta.nombre_cliente;
   const items = cuenta.items.filter((i) => i.estado !== 'anulado');
   const lineas = items
@@ -34,14 +35,38 @@ export function precuenta(cuenta, propina = Math.round((cuenta.total * 0.1) / 10
     .join('');
   return `
     ${ENCABEZADO}
-    <div class="centro titulo">CONSUMO</div>
+    <div class="centro titulo">${titulo}</div>
     <div class="fuerte">${esc(destino)} · ${esc(cuenta.salon_nombre)}</div>
     <div>Atendió: ${esc(cuenta.mesero_nombre ?? '')}</div>
     <div>${fecha()}</div>
     <hr>
     <div class="detalle"><b>Und</b><b>Descripción</b><b>Valor</b>${lineas}</div>
     <hr>
-    ${cuenta.descuento ? fila('Consumo', valor(cuenta.subtotal)) + fila(`Descuento${cuenta.descuento_tipo === 'porcentaje' ? ` ${cuenta.descuento_valor}%` : ''}`, `-${valor(cuenta.descuento)}`) : ''}
+    ${cuenta.descuento ? fila('Consumo', valor(cuenta.subtotal)) + fila(`Descuento${cuenta.descuento_tipo === 'porcentaje' ? ` ${cuenta.descuento_valor}%` : ''}`, `-${valor(cuenta.descuento)}`) : ''}`;
+}
+
+const METODO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta (datáfono)', nequi: 'Nequi', daviplata: 'Daviplata', transferencia: 'Transferencia' };
+
+// Comprobante después de cobrar: consumo, propina y cómo se pagó. cajero: quien cobró
+export function comprobante(cuenta, cajero) {
+  const propina = cuenta.pagos.reduce((s, p) => s + p.propina, 0);
+  const pagado = cuenta.pagos.reduce((s, p) => s + p.monto, 0);
+  return `
+    ${detalle(cuenta, 'COMPROBANTE DE PAGO')}
+    ${fila('Sub Total', valor(cuenta.total))}
+    ${fila('Propina', valor(propina))}
+    ${fila('TOTAL PAGADO', valor(pagado), 'total')}
+    <hr>
+    <div class="fuerte">Forma de pago</div>
+    ${cuenta.pagos.map((p) => fila(METODO[p.metodo] ?? esc(p.metodo), valor(p.monto))).join('') || '<div>Sin pago (cortesía)</div>'}
+    <div>Cobró: ${esc(cajero ?? '')}</div>
+    <p class="centro peq">Este documento no es una factura.</p>
+    <div class="centro gracias">¡Gracias por tu visita!</div>`;
+}
+
+export function precuenta(cuenta, propina = Math.round((cuenta.total * 0.1) / 100) * 100) {
+  return `
+    ${detalle(cuenta, 'CONSUMO')}
     ${propina ? `
     ${fila('Sub Total', valor(cuenta.total))}
     ${fila('Propina voluntaria 10%', valor(propina))}

@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { getUsuario } from '../sesion.js';
 import { dinero, METODOS, nombreMetodo } from '../formato.js';
-import { imprimir, precuenta } from '../imprimir.js';
+import { comprobante, imprimir, precuenta } from '../imprimir.js';
 import { abrirCajon } from '../cajon.js';
 import { anularItem } from '../anular.js';
 
@@ -130,7 +130,8 @@ export default function Cobro() {
     setError('');
     try {
       const validos = pagos.filter((p) => Number(p.monto) > 0).map((p) => ({ metodo: p.metodo, monto: Number(p.monto) }));
-      await api.post(`/cuentas/${id}/pagar`, { propina, pagos: validos });
+      const { data } = await api.post(`/cuentas/${id}/pagar`, { propina, pagos: validos });
+      imprimir(comprobante(data, getUsuario()?.nombre));
       if (validos.some((p) => p.metodo === 'efectivo')) abrirCajon(); // con Nequi, tarjeta, etc. no se abre
       navigate('/mesas', { replace: true });
     } catch (e) {

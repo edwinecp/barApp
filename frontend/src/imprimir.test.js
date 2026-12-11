@@ -1,7 +1,7 @@
 // Pruebas de los tickets: npm test (en frontend)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { comanda, esc, precuenta, prueba } from './imprimir.js';
+import { comanda, comprobante, esc, precuenta, prueba } from './imprimir.js';
 
 const cuenta = {
   mesa_nombre: 'M1', salon_nombre: 'VIP', mesero_nombre: 'Carlos', subtotal: 290000, descuento: 29000,
@@ -49,4 +49,13 @@ test('precuenta sin propina', () => {
 test('ticket de prueba: no es venta, trae el recuadro de ancho y tildes', () => {
   const t = prueba();
   assert.ok(t.includes('PRUEBA DE IMPRESIÓN') && t.includes('class="regla"') && t.includes('Ñ á é'));
+});
+
+test('comprobante: propina, total pagado y cada forma de pago', () => {
+  const t = comprobante({ ...cuenta, pagos: [{ metodo: 'efectivo', monto: 200000, propina: 26100 }, { metodo: 'tarjeta', monto: 87100, propina: 0 }] }, 'Laura');
+  assert.ok(t.includes('COMPROBANTE DE PAGO'));
+  assert.match(t, /Propina<\/span><span>\$26\.100/);
+  assert.match(t, /TOTAL PAGADO<\/span><span>\$287\.100/);
+  assert.match(t, /Tarjeta \(datáfono\)<\/span><span>\$87\.100/);
+  assert.ok(t.includes('Cobró: Laura'));
 });
