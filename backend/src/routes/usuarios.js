@@ -1,13 +1,14 @@
 import { Router } from 'express';
 import { query } from '../db.js';
-import { auth } from '../auth.js';
+import { auth, SALON_HOY } from '../auth.js';
 import { httpError } from '../errores.js';
 import { cifrarPin } from '../pin.js';
 
 const router = Router();
 const ROLES = ['admin', 'cajero', 'mesero', 'bartender', 'personal'];
 // pin_viejo: sigue con un PIN de 4 dígitos, que ya no sirve para entrar
-const CAMPOS = "id, nombre, rol, cargo, pago_dia, activo, pin_version = 0 AND rol <> 'personal' AS pin_viejo";
+const CAMPOS = `id, nombre, rol, cargo, pago_dia, activo, pin_version = 0 AND rol <> 'personal' AS pin_viejo,
+  (SELECT s.nombre FROM salones s WHERE s.id = ${SALON_HOY}) AS salon_hoy`;
 
 // Valor por noche trabajada: vacío = sin valor fijo; si viene, pesos ≥ 0
 function leerPagoDia(v) {
@@ -21,6 +22,12 @@ function leerPagoDia(v) {
 // GET /api/usuarios
 router.get('/', auth(['admin']), async (req, res) => {
   res.json((await query(`SELECT ${CAMPOS} FROM usuarios ORDER BY activo DESC, nombre`)).rows);
+});
+
+// DELETE /api/usuarios/:id/salon → el mesero puede volver a elegir salón esta noche (si se equivocó)
+router.delete('/:id/salon', auth(['admin']), async (req, res) => {
+  await query('UPDATE usuarios SET salon_id = NULL, salon_noche = NULL WHERE id = $1', [req.params.id]);
+  res.json({ ok: true });
 });
 
 // GET /api/usuarios/accesos → los últimos ingresos y PIN incorrectos (usuario null)

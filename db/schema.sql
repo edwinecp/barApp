@@ -281,6 +281,7 @@ CREATE TABLE fondo_repartos (
 
 -- Salón donde trabaja el mesero esta vez; lo elige al entrar (migración 019)
 ALTER TABLE usuarios ADD COLUMN salon_id INT REFERENCES salones(id);
+ALTER TABLE usuarios ADD COLUMN salon_noche DATE;  -- noche para la que eligió el salón: vale toda esa noche (020)
 
 -- promociones se crea después de pedido_items (migración 008)
 ALTER TABLE pedido_items ADD CONSTRAINT pedido_items_promocion_fk FOREIGN KEY (promocion_id) REFERENCES promociones(id);

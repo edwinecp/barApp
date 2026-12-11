@@ -149,11 +149,17 @@ export default function Usuarios() {
                   {u.rol === 'personal' ? u.cargo || 'Personal por día' : nombreRol[u.rol]}
                   {u.pago_dia != null && ` · ${dinero(u.pago_dia)} por noche`}
                   {!u.activo && ' · desactivado'}
+                  {u.salon_hoy && ` · hoy en ${u.salon_hoy}`}
                 </div>
                 {u.activo && u.pin_viejo && <div className="ambar pequeno">No puede entrar: asígnale un PIN de 6 dígitos</div>}
               </div>
               {u.activo ? (
                 <>
+                  {u.salon_hoy && (
+                    <button className="boton borde chico" onClick={() => hacer(() => api.delete(`/usuarios/${u.id}/salon`))}>
+                      Liberar salón
+                    </button>
+                  )}
                   <button className="boton borde chico" onClick={() => abrir(u)}>Editar</button>
                   <button className="boton borde chico" onClick={() => hacer(() => api.patch(`/usuarios/${u.id}`, { activo: false }))}>
                     Desactivar

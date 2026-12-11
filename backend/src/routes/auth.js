@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import { auth, dispositivoDe, tokenDispositivo, tokenSesion } from '../auth.js';
-import { query } from '../db.js';
+import { auth, dispositivoDe, SALON_HOY, tokenDispositivo, tokenSesion } from '../auth.js';
+import { nocheDe, query } from '../db.js';
 import { httpError } from '../errores.js';
 import { devolver, gastar, ipDe } from '../limite.js';
 import { cifrarPin } from '../pin.js';
@@ -31,7 +31,7 @@ router.post('/login', async (req, res) => {
   const registrar = (usuarioId) =>
     query('INSERT INTO accesos (usuario_id, ip, navegador) VALUES ($1, $2, $3)', [usuarioId, ip, (req.get('user-agent') ?? '').slice(0, 200)]);
 
-  const { rows } = await query("SELECT id, nombre, rol, pin_hash, pin_version FROM usuarios WHERE activo AND rol <> 'personal' AND (pin_version = 0) = $1", [
+  const { rows } = await query(`SELECT id, nombre, rol, pin_hash, pin_version, ${SALON_HOY} AS salon_id FROM usuarios WHERE activo AND rol <> 'personal' AND (pin_version = 0) = $1`, [
     pin.length === 4,
   ]);
   let u;
@@ -59,22 +59,21 @@ router.post('/login', async (req, res) => {
     u.pin_version = 1;
   }
 
-  if (u.rol === 'mesero') await query('UPDATE usuarios SET salon_id = NULL WHERE id = $1', [u.id]); // lo elige al entrar
   await registrar(u.id);
   await query("DELETE FROM accesos WHERE creado_en < now() - interval '90 days'");
   res.json({
     token: tokenSesion(u),
     dispositivo: tokenDispositivo(equipo ?? randomUUID()),
-    usuario: { id: u.id, nombre: u.nombre, rol: u.rol },
+    usuario: { id: u.id, nombre: u.nombre, rol: u.rol, salon_id: u.salon_id },
   });
 });
 
-// PUT /api/auth/salon  { salon_id } → el mesero elige dónde trabaja (para cambiar, sale y vuelve a entrar)
+// PUT /api/auth/salon  { salon_id } → el mesero elige dónde trabaja esta noche (solo el admin lo puede liberar)
 router.put('/salon', auth(['mesero']), async (req, res) => {
-  if (req.user.salon_id) throw httpError(400, 'Ya elegiste salón: para cambiarlo sal y vuelve a entrar');
+  if (req.user.salon_id) throw httpError(400, 'Ya elegiste salón para esta noche: si te equivocaste, pídele al administrador que lo libere');
   const { rows } = await query('SELECT id, nombre FROM salones WHERE id = $1 AND activo', [req.body?.salon_id]);
   if (!rows[0]) throw httpError(400, 'Elige un salón');
-  await query('UPDATE usuarios SET salon_id = $2 WHERE id = $1', [req.user.id, rows[0].id]);
+  await query(`UPDATE usuarios SET salon_id = $2, salon_noche = ${nocheDe('now()')} WHERE id = $1`, [req.user.id, rows[0].id]);
   res.json({ salon_id: rows[0].id, salon_nombre: rows[0].nombre });
 });
 

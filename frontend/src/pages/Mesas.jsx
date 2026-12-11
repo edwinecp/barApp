@@ -148,7 +148,7 @@ export default function Mesas() {
             <h1 className="titulo">¿En qué salón trabajas hoy?</h1>
           </div>
         </header>
-        <p className="tenue">Solo vas a ver y atender las mesas de ese salón. Para cambiarlo, sal y vuelve a entrar.</p>
+        <p className="tenue">Solo vas a ver y atender las mesas de ese salón. Queda fijo toda la noche: si te equivocas, pídele al administrador que lo libere.</p>
         {error && <p className="error" role="alert">{error}</p>}
         {salones
           .filter((s) => s.activo)

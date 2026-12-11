@@ -1,5 +1,5 @@
 import jwt from 'jsonwebtoken';
-import { query } from './db.js';
+import { nocheDe, query } from './db.js';
 import { httpError } from './errores.js';
 
 const firmar = (datos, expiresIn) => jwt.sign(datos, process.env.JWT_SECRET, { algorithm: 'HS256', expiresIn });
@@ -19,6 +19,9 @@ export function dispositivoDe(token) {
 }
 
 // El usuario de una sesión, leído de la base: si lo desactivaron, le cambiaron el rol o el PIN, aplica de inmediato
+// El salón del mesero vale solo la noche en que lo eligió
+export const SALON_HOY = `CASE WHEN salon_noche = ${nocheDe('now()')} THEN salon_id END`;
+
 export async function usuarioDe(token) {
   if (!token) throw httpError(401, 'No has iniciado sesión');
   let sesion;
@@ -27,7 +30,7 @@ export async function usuarioDe(token) {
   } catch {
     throw httpError(401, 'La sesión expiró, vuelve a ingresar');
   }
-  const { rows } = await query("SELECT id, nombre, rol, salon_id FROM usuarios WHERE id = $1 AND pin_version = $2 AND activo AND rol <> 'personal'", [
+  const { rows } = await query(`SELECT id, nombre, rol, ${SALON_HOY} AS salon_id FROM usuarios WHERE id = $1 AND pin_version = $2 AND activo AND rol <> 'personal'`, [
     sesion.id ?? null,
     sesion.v ?? null,
   ]);
