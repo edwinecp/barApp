@@ -59,14 +59,16 @@ export default function Barra() {
           Listos <b className="verde">{datos.listos.length}</b>
         </span>
         <span className="cifra">{ahora.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })}</span>
-        {usuario?.rol !== 'bartender' && (
+        {/* Caja y admin solo vienen a mirar: vuelven a mesas sin cerrar sesión */}
+        {usuario?.rol === 'bartender' ? (
+          <button className="boton borde" onClick={salir}>
+            Salir
+          </button>
+        ) : (
           <button className="boton borde" onClick={() => navigate('/mesas')}>
-            Mesas
+            Volver a mesas
           </button>
         )}
-        <button className="boton borde" onClick={salir}>
-          Salir
-        </button>
       </header>
 
       {error && <p className="error" role="alert">{error}</p>}
