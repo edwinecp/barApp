@@ -97,6 +97,7 @@ hr { border: 0; border-top: 1px solid #2e2823; margin: 6px 0; }
 .mesa { height: 104px; border-radius: 16px; border: 1.5px dashed #4a423b; background: var(--superficie); padding: 12px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; }
 .mesa.ocupada { border: 2px solid var(--ambar); background: var(--ambar-fondo); }
 .mesa.cobrar { border: 2px solid var(--rojo); background: var(--rojo-fondo); }
+.mesa.ajena { opacity: 0.45; }
 .mesa.impresa { border: 2px solid var(--verde); background: var(--verde-fondo); }
 .mesa strong { display: block; font-size: 14px; }
 .mesa small { font-size: 11px; color: #c9bfb3; }

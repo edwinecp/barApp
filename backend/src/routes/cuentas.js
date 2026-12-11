@@ -51,11 +51,13 @@ function montoDescuento(cuenta, subtotal) {
   return Math.min(monto, subtotal);
 }
 
-// Bloquea la cuenta para modificarla y verifica que siga abierta
-async function cuentaAbierta(db, id) {
-  const { rows } = await db.query('SELECT id, estado FROM cuentas WHERE id = $1 FOR UPDATE', [id]);
+// Bloquea la cuenta para modificarla y verifica que siga abierta.
+// Un mesero solo toca las mesas que abrió él (caja y admin, todas).
+async function cuentaAbierta(db, id, usuario) {
+  const { rows } = await db.query('SELECT id, estado, mesero_id FROM cuentas WHERE id = $1 FOR UPDATE', [id]);
   if (!rows[0]) throw httpError(404, 'Cuenta no encontrada');
   if (!ABIERTAS.includes(rows[0].estado)) throw httpError(400, 'La cuenta ya está cerrada');
+  if (usuario?.rol === 'mesero' && rows[0].mesero_id !== usuario.id) throw httpError(403, 'Esta mesa la atiende otro mesero');
   return rows[0];
 }
 
@@ -75,6 +77,7 @@ router.post('/', atienden, async (req, res) => {
     );
     if (!rows[0]) throw httpError(400, 'La mesa no está disponible');
     const salonId = rows[0].salon_id;
+    soloSuSalon(req.user, salonId);
     // La cuenta queda en el turno abierto. FOR SHARE: si en este instante están cerrando la caja,
     // espera; y si la cerraron, no encuentra turno y no abre la cuenta.
     let cuenta = (
@@ -134,6 +137,13 @@ async function venderLinea(db, { cuenta, producto, cantidad, precio, promoId, no
   );
 }
 
+// El mesero trabaja en el salón que eligió al entrar
+function soloSuSalon(usuario, salonId) {
+  if (usuario.rol !== 'mesero') return;
+  if (!usuario.salon_id) throw httpError(400, 'Elige primero el salón donde trabajas');
+  if (usuario.salon_id !== salonId) throw httpError(403, 'Esa mesa es de otro salón');
+}
+
 function leerItems(body) {
   const items = Array.isArray(body?.items) ? body.items : [];
   if (!items.length) throw httpError(400, 'No hay productos para enviar');
@@ -142,7 +152,7 @@ function leerItems(body) {
 
 // Agrega una ronda a una cuenta abierta (dentro de una transacción)
 async function agregarItems(db, cuentaId, items, usuario, rol) {
-  const { estado } = await cuentaAbierta(db, cuentaId);
+  const { estado } = await cuentaAbierta(db, cuentaId, { id: usuario, rol });
   // Pedida la cuenta, la mesa queda bloqueada para el mesero; solo caja puede agregar (y la reabre)
   if (estado === 'por_cobrar' && rol === 'mesero') throw httpError(400, 'Ya pidieron la cuenta de esta mesa: no se pueden agregar más pedidos');
   const promos = await promosVigentes(db); // el precio lo decide el servidor, con la hora del bar
@@ -178,7 +188,7 @@ router.post('/:id/items', atienden, async (req, res) => {
 router.put('/:id/nombre', atienden, async (req, res) => {
   const nombre = req.body?.nombre_cliente?.trim().slice(0, 40) || null;
   await tx(async (db) => {
-    const c = await cuentaAbierta(db, req.params.id);
+    const c = await cuentaAbierta(db, req.params.id, req.user);
     const { rows } = await db.query('SELECT mesa_id FROM cuentas WHERE id = $1', [c.id]);
     if (!rows[0].mesa_id && !nombre) throw httpError(400, 'Una cuenta sin mesa necesita el nombre del cliente');
     await db.query('UPDATE cuentas SET nombre_cliente = $2 WHERE id = $1', [c.id, nombre]);
@@ -190,7 +200,7 @@ router.put('/:id/nombre', atienden, async (req, res) => {
 // POST /api/cuentas/:id/pedir-cuenta
 router.post('/:id/pedir-cuenta', atienden, async (req, res) => {
   await tx(async (db) => {
-    await cuentaAbierta(db, req.params.id);
+    await cuentaAbierta(db, req.params.id, req.user);
     await db.query("UPDATE cuentas SET estado = 'por_cobrar' WHERE id = $1", [req.params.id]);
   });
   avisar(req, 'mesas:update');
@@ -200,7 +210,7 @@ router.post('/:id/pedir-cuenta', atienden, async (req, res) => {
 // POST /api/cuentas/:id/impresa → se imprimió para entregarla (la mesa se ve en verde)
 router.post('/:id/impresa', atienden, async (req, res) => {
   await tx(async (db) => {
-    await cuentaAbierta(db, req.params.id);
+    await cuentaAbierta(db, req.params.id, req.user);
     await db.query('UPDATE cuentas SET impresa_en = now() WHERE id = $1', [req.params.id]);
   });
   avisar(req, 'mesas:update');
@@ -213,7 +223,7 @@ router.post('/:id/items/:itemId/anular', atienden, async (req, res) => {
   const motivo = req.body?.motivo?.trim();
   if (!motivo) throw httpError(400, 'Escribe el motivo de la anulación');
   await tx(async (db) => {
-    await cuentaAbierta(db, req.params.id);
+    await cuentaAbierta(db, req.params.id, req.user);
     const { rows } = await db.query(
       "SELECT id, cantidad, estado FROM pedido_items WHERE id = $1 AND cuenta_id = $2 AND estado <> 'anulado' FOR UPDATE",
       [req.params.itemId, req.params.id],
@@ -255,7 +265,7 @@ router.post('/:id/items/:itemId/cortesia', cobran, async (req, res) => {
   const motivo = req.body?.motivo?.trim();
   if (!motivo) throw httpError(400, 'Escribe el motivo de la cortesía');
   await tx(async (db) => {
-    await cuentaAbierta(db, req.params.id);
+    await cuentaAbierta(db, req.params.id, req.user);
     const { rowCount } = await db.query(
       `UPDATE pedido_items SET precio_lista = COALESCE(precio_lista, precio_unit), precio_unit = 0,
               cortesia_motivo = $1, cortesia_por = $4, cortesia_en = now()
@@ -277,7 +287,7 @@ router.put('/:id/descuento', cobran, async (req, res) => {
   if (!(valor > 0) || (tipo === 'porcentaje' && valor > 100)) throw httpError(400, 'El descuento no es válido');
   if (!motivo) throw httpError(400, 'Escribe el motivo del descuento');
   await tx(async (db) => {
-    await cuentaAbierta(db, req.params.id);
+    await cuentaAbierta(db, req.params.id, req.user);
     await db.query(
       `UPDATE cuentas SET descuento_tipo = $2, descuento_valor = $3, descuento_motivo = $4, descuento_por = $5 WHERE id = $1`,
       [req.params.id, tipo, valor, motivo, req.user.id],
@@ -290,7 +300,7 @@ router.put('/:id/descuento', cobran, async (req, res) => {
 // DELETE /api/cuentas/:id/descuento
 router.delete('/:id/descuento', cobran, async (req, res) => {
   await tx(async (db) => {
-    await cuentaAbierta(db, req.params.id);
+    await cuentaAbierta(db, req.params.id, req.user);
     await db.query(
       'UPDATE cuentas SET descuento_tipo = NULL, descuento_valor = NULL, descuento_motivo = NULL, descuento_por = NULL WHERE id = $1',
       [req.params.id],
@@ -332,7 +342,7 @@ router.post('/:id/dividir', atienden, async (req, res) => {
   if (!pedidos.length) throw httpError(400, 'Elige qué productos pasan a la cuenta aparte');
 
   const nueva = await tx(async (db) => {
-    await cuentaAbierta(db, req.params.id);
+    await cuentaAbierta(db, req.params.id, req.user);
     const cuenta = await cargarCuenta(req.params.id, db);
     const vigentes = cuenta.items.filter((i) => i.estado !== 'anulado');
     let quedan = vigentes.reduce((s, i) => s + i.cantidad, 0);
@@ -372,13 +382,14 @@ router.post('/:id/trasladar', atienden, async (req, res) => {
   const mesaId = req.body?.mesa_id;
   try {
     await tx(async (db) => {
-      await cuentaAbierta(db, req.params.id);
+      await cuentaAbierta(db, req.params.id, req.user);
       const { rows } = await db.query(
         `SELECT m.salon_id FROM mesas m JOIN salones s ON s.id = m.salon_id
          WHERE m.id = $1 AND m.activa AND s.activo`,
         [mesaId],
       );
       if (!rows[0]) throw httpError(400, 'La mesa de destino no está disponible');
+      soloSuSalon(req.user, rows[0].salon_id);
       await db.query('UPDATE cuentas SET mesa_id = $1, salon_id = $2 WHERE id = $3', [
         mesaId,
         rows[0].salon_id,
@@ -407,7 +418,7 @@ router.post('/:id/pagar', cobran, async (req, res) => {
   }
 
   await tx(async (db) => {
-    await cuentaAbierta(db, req.params.id);
+    await cuentaAbierta(db, req.params.id, req.user);
     const cuenta = await cargarCuenta(req.params.id, db); // mismo cálculo de total y descuento que ve la cajera
     if (!cuenta.items.some((i) => i.estado !== 'anulado')) throw httpError(400, 'La cuenta no tiene consumos');
     const total = cuenta.total;

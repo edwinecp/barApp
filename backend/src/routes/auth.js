@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import { dispositivoDe, tokenDispositivo, tokenSesion } from '../auth.js';
+import { auth, dispositivoDe, tokenDispositivo, tokenSesion } from '../auth.js';
 import { query } from '../db.js';
 import { httpError } from '../errores.js';
 import { devolver, gastar, ipDe } from '../limite.js';
@@ -59,6 +59,7 @@ router.post('/login', async (req, res) => {
     u.pin_version = 1;
   }
 
+  if (u.rol === 'mesero') await query('UPDATE usuarios SET salon_id = NULL WHERE id = $1', [u.id]); // lo elige al entrar
   await registrar(u.id);
   await query("DELETE FROM accesos WHERE creado_en < now() - interval '90 days'");
   res.json({
@@ -66,6 +67,15 @@ router.post('/login', async (req, res) => {
     dispositivo: tokenDispositivo(equipo ?? randomUUID()),
     usuario: { id: u.id, nombre: u.nombre, rol: u.rol },
   });
+});
+
+// PUT /api/auth/salon  { salon_id } → el mesero elige dónde trabaja (para cambiar, sale y vuelve a entrar)
+router.put('/salon', auth(['mesero']), async (req, res) => {
+  if (req.user.salon_id) throw httpError(400, 'Ya elegiste salón: para cambiarlo sal y vuelve a entrar');
+  const { rows } = await query('SELECT id, nombre FROM salones WHERE id = $1 AND activo', [req.body?.salon_id]);
+  if (!rows[0]) throw httpError(400, 'Elige un salón');
+  await query('UPDATE usuarios SET salon_id = $2 WHERE id = $1', [req.user.id, rows[0].id]);
+  res.json({ salon_id: rows[0].id, salon_nombre: rows[0].nombre });
 });
 
 export default router;

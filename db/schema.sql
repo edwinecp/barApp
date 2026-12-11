@@ -279,5 +279,8 @@ CREATE TABLE fondo_repartos (
   anulado_motivo TEXT
 );
 
+-- Salón donde trabaja el mesero esta vez; lo elige al entrar (migración 019)
+ALTER TABLE usuarios ADD COLUMN salon_id INT REFERENCES salones(id);
+
 -- promociones se crea después de pedido_items (migración 008)
 ALTER TABLE pedido_items ADD CONSTRAINT pedido_items_promocion_fk FOREIGN KEY (promocion_id) REFERENCES promociones(id);

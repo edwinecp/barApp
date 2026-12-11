@@ -25,6 +25,8 @@ export default function Mesas() {
   const vistos = useRef(null);
   const navigate = useNavigate();
   const usuario = getUsuario();
+  const esMesero = usuario?.rol === 'mesero';
+  const [miSalon, setMiSalon] = useState(() => usuario?.salon_id ?? null); // el mesero lo elige al entrar
 
   const cargar = useCallback(async () => {
     try {
@@ -77,7 +79,7 @@ export default function Mesas() {
   }
   useEvento('turno:update', cargar);
 
-  const visibles = salones.filter((s) => s.activo);
+  const visibles = salones.filter((s) => s.activo && (!esMesero || s.id === miSalon));
   const salon = visibles.find((s) => s.id === salonId) || visibles[0];
   const todas = visibles.flatMap((s) => s.mesas.filter((m) => m.activa));
   const ocupadas = todas.filter((m) => m.cuenta_id).length;
@@ -100,7 +102,22 @@ export default function Mesas() {
     navigate('/cuenta/nueva', { state: { ...destino, salon_id: salon.id, salon_nombre: salon.nombre } });
   }
 
+  // El mesero no entra a las mesas que abrió otro
+  const ajena = (c) => esMesero && c.cuenta_id && c.mesero_id !== usuario.id;
+
+  async function elegirMiSalon(s) {
+    try {
+      await api.put('/auth/salon', { salon_id: s.id });
+      localStorage.setItem('usuario', JSON.stringify({ ...getUsuario(), salon_id: s.id }));
+      setMiSalon(s.id);
+      setError('');
+    } catch (e) {
+      setError(mensajeError(e));
+    }
+  }
+
   function tocarMesa(mesa) {
+    if (ajena(mesa)) return setError(`La mesa ${mesa.nombre} la atiende otro mesero`);
     if (mesa.cuenta_id) irACuenta(mesa.cuenta_id, mesa.cuenta_estado);
     else cuentaNueva({ mesa_id: mesa.id, mesa_nombre: mesa.nombre });
   }
@@ -115,6 +132,33 @@ export default function Mesas() {
   function salir() {
     cerrarSesion();
     navigate('/login', { replace: true });
+  }
+
+  if (esMesero && !miSalon) {
+    return (
+      <main className="pantalla">
+        <header className="encabezado">
+          <div>
+            <div className="tenue pequeno">
+              {usuario?.nombre} ·{' '}
+              <button className="enlace" onClick={salir}>
+                Salir
+              </button>
+            </div>
+            <h1 className="titulo">¿En qué salón trabajas hoy?</h1>
+          </div>
+        </header>
+        <p className="tenue">Solo vas a ver y atender las mesas de ese salón. Para cambiarlo, sal y vuelve a entrar.</p>
+        {error && <p className="error" role="alert">{error}</p>}
+        {salones
+          .filter((s) => s.activo)
+          .map((s) => (
+            <button key={s.id} className="boton borde ancho" onClick={() => elegirMiSalon(s)}>
+              {s.nombre}
+            </button>
+          ))}
+      </main>
+    );
   }
 
   const clase = (estado, impresa) => (impresa ? 'mesa impresa' : estado === 'por_cobrar' ? 'mesa cobrar' : estado ? 'mesa ocupada' : 'mesa');
@@ -243,7 +287,7 @@ export default function Mesas() {
         {salon?.mesas
           .filter((m) => m.activa)
           .map((m) => (
-            <button key={m.id} className={!m.cuenta_id && m.reserva_nombre ? 'mesa reservada' : clase(m.cuenta_estado, m.impresa_en)} onClick={() => tocarMesa(m)}>
+            <button key={m.id} className={!m.cuenta_id && m.reserva_nombre ? 'mesa reservada' : `${clase(m.cuenta_estado, m.impresa_en)}${ajena(m) ? ' ajena' : ''}`} onClick={() => tocarMesa(m)}>
               <span className="mesa-nombre">
                 {m.nombre}
                 {m.impresa_en ? <em className="listo">IMPRESA</em> : m.cuenta_estado === 'por_cobrar' && <em>CUENTA</em>}
@@ -251,6 +295,7 @@ export default function Mesas() {
               </span>
               {m.cuenta_id ? (
                 <span>
+                  {ajena(m) && <small className="cliente">🔒 Otro mesero</small>}
                   {m.nombre_cliente && <small className="cliente">{m.nombre_cliente}</small>}
                   <strong>{dinero(m.total)}</strong>
                   <small>{tiempo(minutosDesde(m.abierta_en))}</small>
@@ -268,7 +313,7 @@ export default function Mesas() {
             </button>
           ))}
         {salon?.cuentasNombre.map((c) => (
-          <button key={`c${c.cuenta_id}`} className={clase(c.cuenta_estado, c.impresa_en)} onClick={() => irACuenta(c.cuenta_id, c.cuenta_estado)}>
+          <button key={`c${c.cuenta_id}`} className={`${clase(c.cuenta_estado, c.impresa_en)}${ajena(c) ? ' ajena' : ''}`} onClick={() => (ajena(c) ? setError(`La cuenta de ${c.nombre_cliente} la atiende otro mesero`) : irACuenta(c.cuenta_id, c.cuenta_estado))}>
             <span className="mesa-nombre pequeno">{c.nombre_cliente}</span>
             <span>
               <strong>{dinero(c.total)}</strong>
