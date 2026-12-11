@@ -47,6 +47,7 @@ export function precuenta(cuenta, propina = Math.round((cuenta.total * 0.1) / 10
     ${fila('Propina voluntaria 10%', valor(propina))}
     ${fila('TOTAL', valor(cuenta.total + propina), 'total')}
     <p class="legal">Por disposición de la Superintendencia de Industria y Comercio se informa que en este establecimiento la propina es voluntaria y sugerida en el 10% del valor de la cuenta. Usted puede aceptarla, rechazarla o modificarla según su valoración del servicio. Si no desea pagarla o quiere dejar otro valor, indíqueselo a quien lo atiende.</p>` : fila('TOTAL', valor(cuenta.total), 'total')}
+    <p class="centro fuerte">El pago con datáfono genera un 6% adicional.</p>
     <p class="centro peq">Este documento no es una factura.</p>
     <div class="centro gracias">¡Gracias por tu visita!</div>`;
 }
