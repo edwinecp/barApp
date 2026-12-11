@@ -47,8 +47,9 @@
   /* Índice */
   .indice { break-before: page; }
   .indice h2 { break-before: avoid; }
-  .indice ol { font-size: 12pt; padding-left: 6mm; }
-  .indice ol ol { font-size: 10.5pt; color: var(--suave); margin: 1mm 0 3mm; }
+  .indice ol { font-size: 11pt; padding-left: 6mm; margin: 0; }
+  .indice li { line-height: 1.35; }
+  .indice ol ol { font-size: 9.5pt; color: var(--suave); margin: 0.5mm 0 1.5mm; }
 </style>
 </head>
 <body>
@@ -60,7 +61,7 @@
     <p class="sub">Paso a paso para meseros, auxiliares de barra, caja y administración</p>
     <div class="roles"><span>Mesero</span><span>Auxiliar de barra</span><span>Cajero</span><span>Administrador</span></div>
   </div>
-  <div class="pie">BaresApp · Urumita · Diciembre de 2026<br>Las pantallas de este manual usan datos de ejemplo.</div>
+  <div class="pie">BaresApp · Urumita · Versión 1.0 · Diciembre de 2026<br>Las pantallas de este manual usan datos de ejemplo.</div>
 </section>
 
 <section class="indice">
@@ -69,12 +70,12 @@
     <li>Antes de empezar
       <ol><li>Quién hace qué</li><li>Instalar la app en el celular</li><li>Entrar con tu PIN</li><li>Los colores de las mesas</li></ol></li>
     <li>Mesero
-      <ol><li>Ver las mesas</li><li>Tomar un pedido</li><li>Cuando el pedido está listo</li><li>Cambiar o anular algo ya enviado</li><li>Pedir la cuenta</li><li>Mis propinas</li></ol></li>
+      <ol><li>Elegir tu salón</li><li>Ver las mesas</li><li>Tomar un pedido</li><li>Varios clientes en una mesa</li><li>Cuando el pedido está listo</li><li>Cambiar o anular algo ya enviado</li><li>Pedir la cuenta</li><li>Mis propinas</li></ol></li>
     <li>Auxiliar de barra</li>
     <li>Cajero
-      <ol><li>Abrir la caja</li><li>Cobrar una mesa</li><li>Dividir, descuentos, cortesías y anulaciones</li><li>Cajón monedero e impresora</li><li>Reservas</li><li>Cerrar la caja y contar botellas</li></ol></li>
+      <ol><li>Abrir la caja</li><li>Cobrar una mesa y el comprobante de pago</li><li>Dividir, descuentos, cortesías y anulaciones</li><li>Imprimir la cuenta</li><li>Venta directa en el mostrador</li><li>Cajón monedero e impresora</li><li>Reservas</li><li>Cerrar la caja y contar botellas</li></ol></li>
     <li>Administrador
-      <ol><li>Salones y mesas</li><li>Carta, precios y fotos</li><li>Acompañantes de botella</li><li>Cubetazos y cajas</li><li>Inventario</li><li>Promociones</li><li>Usuarios y PIN</li><li>Ajustes</li><li>Nómina de la noche</li><li>Reportes</li><li>Menú con código QR</li></ol></li>
+      <ol><li>Salones y mesas</li><li>Carta, precios y fotos</li><li>Acompañantes de botella</li><li>Cubetazos y cajas</li><li>Inventario</li><li>Promociones</li><li>Usuarios y PIN</li><li>Ajustes</li><li>Nómina de la noche y fondo de propinas</li><li>Reportes</li><li>Menú con código QR</li></ol></li>
     <li>Preguntas frecuentes</li>
   </ol>
 </section>
@@ -87,9 +88,9 @@
   <h3>1.1 Quién hace qué</h3>
   <table>
     <tr><th style="width:28%">Rol</th><th>Qué puede hacer</th></tr>
-    <tr><td><b>Mesero</b></td><td>Abre mesas, toma pedidos, los envía a la barra, anula o cambia lo que se equivocó y pide la cuenta. Ve sus propinas.</td></tr>
+    <tr><td><b>Mesero</b></td><td>Elige su salón al entrar, abre mesas de ese salón, toma pedidos (también por cliente en una misma mesa), los envía a la barra, anula lo que todavía no ha salido de la barra y pide la cuenta. Ve sus propinas.</td></tr>
     <tr><td><b>Auxiliar de barra</b></td><td>Ve en la tablet de la barra lo que hay que preparar y marca cada pedido como <b>Listo</b>.</td></tr>
-    <tr><td><b>Cajero</b></td><td>Abre y cierra la caja, cobra, divide cuentas, aplica descuentos y cortesías, anula cobros de más, imprime la cuenta y maneja reservas.</td></tr>
+    <tr><td><b>Cajero</b></td><td>Abre y cierra la caja, cobra, imprime la cuenta y el comprobante de pago, vende en el mostrador, divide cuentas, aplica descuentos y cortesías, anula lo que ya salió de la barra y maneja reservas.</td></tr>
     <tr><td><b>Administrador</b></td><td>Todo lo anterior, más carta, precios, inventario, usuarios, promociones, nómina, ajustes y reportes.</td></tr>
     <tr><td><b>Personal por día</b></td><td>No entra a la app. Solo aparece en la nómina para registrar su pago (aseo, seguridad…).</td></tr>
   </table>
@@ -109,11 +110,11 @@
       <h3 style="margin-top:0">1.3 Entrar con tu PIN</h3>
       <ol class="pasos">
         <li>Abre la app. Aparece el teclado numérico.</li>
-        <li>Escribe tu <b>PIN de 6 dígitos</b>. Entra solo, sin botón de aceptar.</li>
+        <li>Escribe tu <b>PIN de 6 dígitos</b>. Entra solo, sin botón de aceptar. En el PC también puedes escribirlo con el teclado (números de arriba o teclado numérico) y borrar con ⌫.</li>
         <li>La app te lleva a tu pantalla según tu rol: mesas, barra, caja o administración.</li>
       </ol>
       <div class="nota"><b>Importante:</b> el PIN es personal. Todo lo que se haga queda a tu nombre (pedidos, anulaciones, cobros). Si alguien lo conoce, pídele al administrador uno nuevo.</div>
-      <p>Si se escribe mal el PIN varias veces seguidas, la app espera unos minutos antes de dejar intentar de nuevo.</p>
+      <p>Si se escribe mal el PIN varias veces seguidas, la app espera unos minutos antes de dejar intentar de nuevo. Debajo del teclado se ve la versión de la app (Versión 1).</p>
 
       <h3>1.4 Los colores de las mesas</h3>
       <table>
@@ -122,7 +123,9 @@
         <tr><td><span class="punto" style="background:#F2A93B;border-color:#F2A93B"></span>Ámbar</td><td>Ocupada, con consumo</td></tr>
         <tr><td><span class="punto" style="background:#ff4f7b;border-color:#ff4f7b"></span>Rosado · CUENTA</td><td>Pidió la cuenta: ya no se le agregan pedidos</td></tr>
         <tr><td><span class="punto" style="background:#7b93ff;border-color:#7b93ff"></span>Azul</td><td>Reservada</td></tr>
-        <tr><td><span class="punto" style="background:#7fd49b;border-color:#7fd49b"></span>Verde · LISTO</td><td>La barra ya preparó su pedido</td></tr>
+        <tr><td><span class="punto" style="background:#7fd49b;border-color:#7fd49b"></span>Verde · IMPRESA</td><td>Caja ya imprimió la cuenta para entregarla. Si piden otra ronda, vuelve a su color.</td></tr>
+        <tr><td><span class="punto" style="background:#7fd49b;border-color:#7fd49b"></span>Etiqueta LISTO</td><td>La barra ya preparó tu pedido</td></tr>
+        <tr><td>🔒 Otro mesero (apagada)</td><td>La atiende otra persona: no puedes entrar</td></tr>
       </table>
     </div>
     <figure><img src="img/01-login.png" alt="Pantalla de ingreso con teclado numérico"><figcaption>Ingreso con PIN</figcaption></figure>
@@ -134,21 +137,37 @@
   <h2>2. Mesero</h2>
   <div class="bloque">
     <div>
-      <h3 style="margin-top:0">2.1 Ver las mesas</h3>
-      <p>Al entrar ves los salones (pestañas arriba) y sus mesas. Cada mesa muestra el nombre del cliente, cuánto lleva consumido y hace cuánto se abrió.</p>
-      <ul>
-        <li>Arriba a la derecha: cuántas mesas están ocupadas en total.</li>
-        <li>El recuadro <b>🔔 Listo para llevar</b> aparece cuando la barra terminó un pedido tuyo. El celular vibra.</li>
-        <li><b class="btn">+ Mesa a nombre de un cliente</b> crea una cuenta sin mesa fija, por ejemplo para la barra o para un cliente de pie.</li>
-      </ul>
-      <div class="nota"><b>Ojo:</b> si la caja está cerrada no se pueden abrir mesas. Avísale al cajero.</div>
+      <h3 style="margin-top:0">2.1 Elegir tu salón</h3>
+      <ol class="pasos">
+        <li>La primera vez que entras en la noche, la app pregunta <b>¿En qué salón trabajas hoy?</b></li>
+        <li>Toca tu salón. Desde ese momento solo ves y atiendes las mesas de ese salón.</li>
+        <li>Los salones que ya tomó otro mesero salen apagados con su nombre (por ejemplo "VIP · lo tiene Diana"): <b>cada salón es de un solo mesero por noche</b>.</li>
+      </ol>
+      <div class="nota"><b>Queda fijo toda la noche:</b> aunque salgas y vuelvas a entrar, sigues en el mismo salón. Si te equivocaste, pídele al administrador que lo libere (Usuarios → Liberar salón) y vuelve a entrar.</div>
+      <p>Bodega y Tarima son un solo salón: quien lo elige atiende las mesas de los dos.</p>
     </div>
-    <figure><img src="img/02-mesas.png" alt="Pantalla de mesas"><figcaption>Mesas del salón principal</figcaption></figure>
+    <figure><img src="img/02c-elegir-salon.png" alt="Pantalla para elegir el salón de la noche"><figcaption>Elegir el salón de la noche</figcaption></figure>
   </div>
 
   <div class="bloque">
     <div>
-      <h3 style="margin-top:0">2.2 Tomar un pedido</h3>
+      <h3 style="margin-top:0">2.2 Ver las mesas</h3>
+      <p>Ves las mesas de tu salón. Cada una muestra el nombre del cliente, cuánto lleva consumido y hace cuánto se abrió.</p>
+      <ul>
+        <li>Arriba a la derecha: cuántas mesas están ocupadas.</li>
+        <li><b>🔒 Otro mesero</b>: esa mesa la abrió otra persona (otro mesero o la caja). Sale apagada y no puedes entrar ni pedir en ella.</li>
+        <li><b>IMPRESA</b> en verde: caja ya imprimió la cuenta de esa mesa.</li>
+        <li><b>+1 cliente aparte</b>: en la mesa hay clientes con cuenta propia (ver 2.4). Cada uno aparece también en su propia tarjeta, por ejemplo "Mesa M1 · Pedro".</li>
+        <li>El recuadro <b>🔔 Listo para llevar</b> aparece cuando la barra terminó un pedido <b>tuyo</b>. El celular vibra. A cada mesero solo le llegan sus propios pedidos.</li>
+      </ul>
+      <div class="nota"><b>Ojo:</b> si la caja está cerrada no se pueden abrir mesas. Avísale al cajero.</div>
+    </div>
+    <figure><img src="img/02-mesas.png" alt="Pantalla de mesas del mesero con mesas bloqueadas, una impresa y un cliente aparte"><figcaption>Mesas del mesero: 🔒 de otro, IMPRESA y cliente aparte</figcaption></figure>
+  </div>
+
+  <div class="bloque">
+    <div>
+      <h3 style="margin-top:0">2.3 Tomar un pedido</h3>
       <ol class="pasos">
         <li>Toca una mesa libre (o una ocupada para agregar más).</li>
         <li>Busca el producto con el buscador o por categoría (Whisky, Tequila, Cervezas…).</li>
@@ -164,10 +183,25 @@
 
   <div class="bloque">
     <div>
-      <h3 style="margin-top:0">2.3 Cuando el pedido está listo</h3>
-      <p>Cuando la barra marca el pedido como <b>Listo</b>, en tu pantalla de mesas aparece <b>🔔 Listo para llevar</b> y la mesa muestra la etiqueta verde <b>LISTO</b>. Lleva el pedido y toca el aviso para marcarlo como <b>Entregado ✓</b>.</p>
+      <h3 style="margin-top:0">2.4 Varios clientes en una mesa</h3>
+      <p>Cuando en una mesa hay varias personas que van a pagar cada una lo suyo:</p>
+      <ol class="pasos">
+        <li>Entra a la mesa y toca <b class="btn">+ Cliente</b>.</li>
+        <li>Escribe el nombre del cliente (por ejemplo "Pedro").</li>
+        <li>Agrega sus productos y envíalos a la barra como siempre. Esa cuenta nace con su primer pedido.</li>
+        <li>Arriba quedan las pestañas de la mesa: la cuenta principal y la de cada cliente, con su total. Toca una pestaña para pedirle a esa persona.</li>
+      </ol>
+      <p>Cada cliente tiene su propia cuenta impresa y la caja le cobra por separado. La mesa queda libre cuando todos pagaron: la caja cobra primero a los clientes y de último la cuenta principal.</p>
+    </div>
+    <figure><img src="img/03c-clientes.png" alt="Pedido de un cliente con pestañas de la mesa"><figcaption>Pestañas por cliente en la mesa M1</figcaption></figure>
+  </div>
 
-      <h3>2.4 Cambiar o anular algo ya enviado</h3>
+  <div class="bloque">
+    <div>
+      <h3 style="margin-top:0">2.5 Cuando el pedido está listo</h3>
+      <p>Cuando la barra marca como <b>Listo</b> un pedido que tú hiciste, en tu pantalla de mesas aparece <b>🔔 Listo para llevar</b> y la mesa muestra la etiqueta verde <b>LISTO</b>. Lleva el pedido y toca el aviso para marcarlo como <b>Entregado ✓</b>.</p>
+
+      <h3>2.6 Cambiar o anular algo ya enviado</h3>
       <ol class="pasos">
         <li>Entra a la mesa y abre <b>▸ Ya enviado</b>.</li>
         <li>Toca <b class="btn">Anular</b> en el producto.</li>
@@ -175,23 +209,24 @@
         <li>Escribe el motivo (por ejemplo "cliente cambió de opinión").</li>
         <li>Si el cliente quiere otra cosa, agrégala como un pedido nuevo.</li>
       </ol>
+      <div class="nota"><b>Solo mientras está en barra:</b> el botón Anular le aparece al mesero solo en lo que dice <b>En barra</b>. Lo que ya está <b>Listo</b> o <b>Entregado</b> solo lo puede anular la caja.</div>
       <div class="nota"><b>Así funciona:</b> lo anulado se descuenta de la cuenta y el producto vuelve solo al inventario. Queda registrado quién anuló, cuándo y por qué, y el administrador lo ve en Reportes → Anulaciones.</div>
     </div>
-    <figure><img src="img/04b-ya-enviado.png" alt="Lista de productos ya enviados con botón Anular"><figcaption>Ya enviado, con Anular</figcaption></figure>
+    <figure><img src="img/04b-ya-enviado.png" alt="Lista de productos ya enviados con botón Anular"><figcaption>Lo que ya salió de la barra no tiene Anular para el mesero</figcaption></figure>
   </div>
 
   <div class="bloque">
     <div>
-      <h3 style="margin-top:0">2.5 Pedir la cuenta</h3>
+      <h3 style="margin-top:0">2.7 Pedir la cuenta</h3>
       <ol class="pasos">
         <li>Dentro de la mesa toca <b class="btn">Pedir cuenta</b>.</li>
         <li>La mesa se pone rosada con la etiqueta <b>CUENTA</b> y aparece en la caja para cobrar.</li>
-        <li>Con el botón de la impresora 🖨 (arriba a la derecha) se imprime la cuenta para llevarla a la mesa.</li>
+        <li>La caja imprime la cuenta y te la entrega para llevarla a la mesa. El mesero no imprime.</li>
       </ol>
       <div class="nota"><b>Ojo:</b> después de pedir la cuenta, la mesa queda bloqueada para el mesero: no se le pueden agregar más pedidos. Si el cliente pide algo más, el cajero puede agregarlo.</div>
 
-      <h3>2.6 Mis propinas</h3>
-      <p>En <b>Mis propinas</b> (enlace arriba, junto a tu nombre) ves lo que te ha correspondido de propina por noche.</p>
+      <h3>2.8 Mis propinas</h3>
+      <p>En <b>Mis propinas</b> (enlace arriba, junto a tu nombre) ves la propina de tus mesas en la noche. Al liquidarte, el 15 % de tus propinas va al fondo del personal de aseo y servicios varios (ver 5.9).</p>
     </div>
     <figure><img src="img/05-mis-propinas.png" alt="Pantalla de propinas del mesero"><figcaption>Mis propinas</figcaption></figure>
   </div>
@@ -210,7 +245,8 @@
     <li>Abajo, <b>Listos para entregar</b> muestra lo que ya está preparado y todavía no han recogido.</li>
     <li>El ícono 🖨 de cada tarjeta imprime la comanda si se necesita en papel.</li>
   </ol>
-  <div class="nota"><b>Acompañantes:</b> si una botella se sirve con Gatorade o agua, la app los descuenta solos del inventario al venderla. No hay que anotarlos.</div>
+  <div class="nota"><b>Acompañantes:</b> cada botella de whisky, tequila o aguardiente sale con <b>1 Manicero y 1 Gatorade</b>. La app los descuenta solos del inventario al venderla. No hay que anotarlos.</div>
+  <p>Si el cajero o el administrador entran a ver la pantalla de barra, tienen el botón <b class="btn">Volver a mesas</b> para regresar sin cerrar su sesión.</p>
 </section>
 
 <!-- 4 -->
@@ -223,12 +259,12 @@
     <li>Toca <b class="btn">Abrir caja</b>. Desde ese momento los meseros pueden abrir mesas.</li>
   </ol>
   <div class="bloque ancho">
-    <figure class="pc"><img src="img/23-mesas-caja.png" alt="Mesas vistas desde el computador de caja"><figcaption>Las mesas desde el PC de caja: las rosadas pidieron la cuenta</figcaption></figure>
+    <figure class="pc"><img src="img/23-mesas-caja.png" alt="Mesas vistas desde el computador de caja"><figcaption>Las mesas desde el PC de caja: rosadas pidieron la cuenta, verdes ya tienen la cuenta impresa</figcaption></figure>
   </div>
 
   <div class="bloque">
     <div>
-      <h3 style="margin-top:0">4.2 Cobrar una mesa</h3>
+      <h3 style="margin-top:0">4.2 Cobrar una mesa y el comprobante de pago</h3>
       <ol class="pasos">
         <li>Toca una mesa rosada (pidió la cuenta) y se abre el cobro directamente. En cualquier otra mesa, entra y toca <b class="btn">Cobrar</b>.</li>
         <li>Revisa los productos y el total.</li>
@@ -236,10 +272,18 @@
         <li>Elige el medio de pago: Efectivo, Tarjeta, Nequi, Daviplata o Transferencia. Si pagan con dos medios, agrega otro y reparte los valores.</li>
         <li>En efectivo, escribe cuánto te entregaron y la app calcula el cambio.</li>
         <li>Cuando <b>Pendiente</b> quede en <b>$ 0</b>, confirma el cobro. La mesa queda libre.</li>
+        <li>Al confirmar se imprime solo el <b>COMPROBANTE DE PAGO</b>: productos, subtotal, propina, total pagado, cada forma de pago y quién cobró.</li>
       </ol>
-      <p><b class="btn">🖨 Imprimir cuenta</b> imprime el ticket <b>CONSUMO</b> con el detalle (Und · Descripción · Valor), el subtotal, la propina voluntaria y el total.</p>
+      <div class="nota"><b>Mesa con varios clientes:</b> cobra primero a cada cliente (sus tarjetas "Mesa M1 · Pedro") y de último la cuenta principal. Si intentas cobrar la principal antes, la app te dice a quién falta cobrar.</div>
     </div>
     <figure><img src="img/08-cobro.png" alt="Pantalla de cobro con propina y medios de pago"><figcaption>Cobro de una mesa</figcaption></figure>
+  </div>
+  <div class="bloque">
+    <div>
+      <h3 style="margin-top:0">Así sale el comprobante</h3>
+      <p>El comprobante es para el cliente: confirma cuánto pagó y cómo. Igual que la cuenta, dice "Este documento no es una factura".</p>
+    </div>
+    <figure><img src="img/24-comprobante.png" alt="Comprobante de pago impreso"><figcaption>Comprobante de pago</figcaption></figure>
   </div>
 
   <h3>4.3 Dividir, descuentos, cortesías y anulaciones</h3>
@@ -249,11 +293,44 @@
     <tr><td>Que cada quien pague lo suyo</td><td><b>Dividir → Por productos</b>: marca lo que paga una persona. Eso pasa a una cuenta aparte, que se cobra primero.</td></tr>
     <tr><td>Hacer un descuento</td><td><b>+ Descuento a la cuenta</b>: por valor o porcentaje, con motivo.</td></tr>
     <tr><td>Regalar un producto</td><td>El ícono 🎁 junto al producto lo deja en $0 como <b>cortesía</b>, con motivo. Sí se descuenta del inventario.</td></tr>
-    <tr><td>Quitar algo cobrado de más</td><td><b class="btn">Anular</b> junto al producto: cantidad y motivo. Vuelve al inventario.</td></tr>
+    <tr><td>Quitar algo cobrado de más</td><td><b class="btn">Anular</b> junto al producto: cantidad y motivo. Vuelve al inventario. Lo que ya salió de la barra (Listo o Entregado) solo lo anula la caja.</td></tr>
   </table>
   <div class="nota"><b>Nada se borra:</b> descuentos, cortesías y anulaciones quedan registrados con quién los hizo y por qué. El administrador los revisa en Reportes.</div>
 
-  <h3>4.4 Cajón monedero e impresora</h3>
+  <div class="bloque">
+    <div>
+      <h3 style="margin-top:0">4.4 Imprimir la cuenta</h3>
+      <ol class="pasos">
+        <li>Entra a la mesa (o al cobro) y toca 🖨 <b>Imprimir cuenta</b>.</li>
+        <li>Sale el ticket <b>CONSUMO</b> con el detalle, el subtotal, la propina voluntaria del 10 % y el total.</li>
+        <li>La mesa se pone <b>verde con IMPRESA</b>: así se sabe qué cuentas ya se entregaron. Si piden otra ronda, vuelve a su color normal.</li>
+        <li>En una mesa con varios clientes, <b>🖨 Todas</b> imprime una cuenta por cliente, una debajo de otra, con corte entre cada una.</li>
+      </ol>
+      <p>La cuenta lleva el aviso <b>"El pago con datáfono genera un 6% adicional"</b>. Ese 6 % se cobra en el datáfono; la app no lo suma.</p>
+    </div>
+    <figure><img src="img/26-cuenta-impresa.png" alt="Cuenta impresa con aviso del datáfono"><figcaption>Cuenta impresa (CONSUMO)</figcaption></figure>
+  </div>
+
+  <div class="bloque">
+    <div>
+      <h3 style="margin-top:0">4.5 Venta directa en el mostrador</h3>
+      <p>Para el cliente que llega a comprar directo a la caja, sin sentarse:</p>
+      <ol class="pasos">
+        <li>En Mesas, toca la pestaña <b>Mostrador</b> y la mesa <b>Caja</b>.</li>
+        <li>Agrega los productos y envíalos. Luego toca <b class="btn">Cobrar</b> y cobra como cualquier mesa.</li>
+        <li>Al cobrar, Caja queda libre para el siguiente cliente.</li>
+      </ol>
+      <ul>
+        <li>Solo la ven el cajero y el administrador. Ningún mesero la puede elegir.</li>
+        <li>La venta cuenta en inventario, cierre de caja y reportes como cualquier otra.</li>
+        <li>La <b>propina de mostrador va completa al fondo del personal</b>, no al cajero.</li>
+        <li>Es una venta a la vez: si llega otro cliente antes de cobrar al primero, cobra primero o usa <b>+ Cliente</b>.</li>
+      </ul>
+    </div>
+    <figure><img src="img/25-mostrador.png" alt="Pestaña Mostrador con la mesa Caja"><figcaption>Mostrador, con la mesa Caja</figcaption></figure>
+  </div>
+
+  <h3>4.6 Cajón monedero e impresora</h3>
   <ul>
     <li>Al confirmar un cobro con efectivo, el cajón se abre solo.</li>
     <li>Para abrirlo sin cobrar (dar cambio, por ejemplo), usa <b>Abrir cajón</b> en la pantalla de Caja.</li>
@@ -263,7 +340,7 @@
 
   <div class="bloque">
     <div>
-      <h3 style="margin-top:0">4.5 Reservas</h3>
+      <h3 style="margin-top:0">4.7 Reservas</h3>
       <ol class="pasos">
         <li>En <b>Reservas</b> toca <b class="btn">+ Nueva reserva</b>.</li>
         <li>Escribe nombre, teléfono, personas, fecha, hora y salón. Puedes asignar una mesa y agregar notas (cumpleaños, decoración…).</li>
@@ -274,7 +351,7 @@
     <figure><img src="img/10-reservas.png" alt="Lista de reservas"><figcaption>Reservas de la noche</figcaption></figure>
   </div>
 
-  <h3>4.6 Cerrar la caja y contar botellas</h3>
+  <h3>4.8 Cerrar la caja y contar botellas</h3>
   <ol class="pasos">
     <li>Cobra todas las mesas: con cuentas abiertas la caja no se deja cerrar.</li>
     <li>En <b>Caja</b>, cuenta lo que hay en cada medio de pago y escríbelo en <b>Contado</b>. La app muestra lo esperado y la diferencia.</li>
@@ -297,6 +374,8 @@
       <ul>
         <li>Crea salones (Salón principal, Terraza, VIP) y sus mesas, con su capacidad.</li>
         <li>Puedes ordenarlos y cerrar un salón una noche que no se use: desaparece de la pantalla de los meseros.</li>
+        <li>Para unir dos salones (como Bodega y Tarima), las mesas de uno pasan al otro y el que queda vacío se cierra.</li>
+        <li>El salón <b>Mostrador</b> es especial: solo lo ve la caja y su propina va al fondo del personal.</li>
       </ul>
       <h3>5.2 Carta, precios y fotos</h3>
       <ol class="pasos">
@@ -313,16 +392,17 @@
   <div class="bloque">
     <div>
       <h3 style="margin-top:0">5.3 Acompañantes de botella</h3>
-      <p>Para lo que se sirve gratis con una botella, por ejemplo 2 Gatorade y 1 agua con cada Buchanan's:</p>
+      <p>Para lo que se sirve gratis con una botella. Hoy todas las botellas de whisky, tequila y aguardiente salen con <b>1 Manicero + 1 Gatorade</b>. Para cambiarlo en una botella:</p>
       <ol class="pasos">
         <li>En <b>Carta</b>, en la botella, toca <b>+ Acompañantes (Gatorade, agua…)</b>.</li>
         <li>Baja hasta <b>Incluye (se sirve con cada botella, sin cobrarlo)</b>.</li>
         <li>Toca <b class="btn">+ Agregar acompañante</b>, elige el producto y escribe cuántas unidades van.</li>
         <li>Repite para cada acompañante y toca <b class="btn">Guardar</b>.</li>
       </ol>
-      <p>En la carta, la botella mostrará "Incluye 1 Agua + 2 Gatorade". Al venderla se descuentan la botella y sus acompañantes. Si se anula, todo vuelve al inventario.</p>
+      <p>En la carta, la botella muestra "Incluye 1 Gatorade + 1 Manicero". Al venderla se descuentan la botella y sus acompañantes, y su costo entra en el margen. Si se anula, todo vuelve al inventario.</p>
       <h3>5.4 Cubetazos y cajas</h3>
-      <p>En una cerveza o botella toca <b>+ Cubetazo o caja</b>, di cuántas unidades trae y el precio. Se crea un producto nuevo que al venderse descuenta esas unidades del stock.</p>
+      <p>Cada cerveza tiene cubetazos de <b>6, 10 y 15</b> (categoría "Cubetazos y cajas"). El precio es el número de cervezas por el precio de una: Cubetazo 10 Club Colombia = 10 × $8.000 = $80.000. Al venderse descuenta esas unidades del stock.</p>
+      <p>Para crear otro, en la cerveza o botella toca <b>+ Cubetazo o caja</b>, di cuántas unidades trae y el precio. <b>Ojo:</b> si cambias el precio de una cerveza, cambia también el de sus cubetazos.</p>
     </div>
     <figure><img src="img/13-acompanantes.png" alt="Editor de acompañantes de una botella"><figcaption>Acompañantes de una botella</figcaption></figure>
   </div>
@@ -354,6 +434,7 @@
         <li>Asigna un PIN de 6 dígitos (el personal por día no lleva PIN porque no entra a la app).</li>
         <li>Para auxiliares de barra y personal por día, escribe el <b>valor por noche trabajada</b>. Al personal también ponle su cargo (aseo, seguridad…).</li>
       </ol>
+      <p>Junto a cada mesero se ve en qué salón está hoy. Si se equivocó al elegir, toca <b>Liberar salón</b> y pídele que salga y vuelva a entrar.</p>
       <p>Abajo se ven los <b>Últimos ingresos</b>. Si hay uno que no reconoces, cámbiale el PIN a ese usuario: sus sesiones se cierran al instante. Quien deja de trabajar se <b>desactiva</b>, no se borra.</p>
     </div>
     <figure><img src="img/18-usuarios.png" alt="Lista de usuarios"><figcaption>Usuarios</figcaption></figure>
@@ -366,17 +447,30 @@
         <li><b>Base fija de caja:</b> si se llena, el cajero abre siempre con ese valor.</li>
         <li><b>Pago de los meseros:</b> porcentaje de sus ventas o valor fijo por noche.</li>
         <li><b>Pago del cajero:</b> porcentaje de la venta total de la noche o valor fijo.</li>
+        <li><b>Fondo de propinas del personal:</b> el % de las propinas de cada mesero que queda aparte al liquidarlo (15 %). Con 0, el mesero se lleva todas sus propinas.</li>
         <li><b>Impresora de tickets:</b> ticket de prueba.</li>
       </ul>
-      <h3>5.9 Nómina de la noche</h3>
+    </div>
+    <figure><img src="img/19-ajustes.png" alt="Ajustes con el porcentaje del fondo de propinas"><figcaption>Ajustes: fondo de propinas</figcaption></figure>
+  </div>
+
+  <div class="bloque">
+    <div>
+      <h3 style="margin-top:0">5.9 Nómina de la noche y fondo de propinas</h3>
       <ol class="pasos">
         <li>Después de cerrar la caja, entra a <b>Nómina de la noche</b>. Con ‹ y › cambias de noche.</li>
         <li>Aparecen los meseros con sus ventas y propinas, el cajero de esa noche, los auxiliares de barra y el personal por día, cada uno con su pago calculado según Ajustes.</li>
         <li>Revisa o cambia el valor y toca <b class="btn">Liquidar a …</b>. Liquida solo a quien trabajó esa noche.</li>
       </ol>
       <p>Lo liquidado aparece en <b>Reportes → Nómina</b>, sumado por persona.</p>
+      <p><b>Fondo de propinas:</b> al liquidar a un mesero, el 15 % de sus propinas va al fondo y él recibe el 85 % (el desglose lo muestra). La propina del mostrador entra completa al fondo. Al final de la nómina está el saldo del fondo:</p>
+      <ol class="pasos">
+        <li>Elige a quién se le da, escribe el valor y una nota si quieres.</li>
+        <li>Toca <b class="btn">Entregar del fondo</b>. El saldo baja. No deja entregar más de lo que hay.</li>
+        <li>Si te equivocaste, toca <b>Anular</b> en esa entrega: la plata vuelve al fondo.</li>
+      </ol>
     </div>
-    <figure><img src="img/17-nomina.png" alt="Nómina de la noche"><figcaption>Nómina de la noche</figcaption></figure>
+    <figure><img src="img/17-nomina.png" alt="Nómina de la noche"><figcaption>Fondo de propinas en la nómina</figcaption></figure>
   </div>
 
   <h3>5.10 Reportes</h3>
@@ -416,6 +510,13 @@
   <table>
     <tr><th style="width:36%">Pregunta</th><th>Respuesta</th></tr>
     <tr><td>Olvidé mi PIN</td><td>El administrador te asigna uno nuevo en Usuarios.</td></tr>
+    <tr><td>Al entrar tarda un poco</td><td>La primera vez después de un cambio de PIN tarda unos segundos; las siguientes entra rápido.</td></tr>
+    <tr><td>No me deja elegir un salón</td><td>Ya lo tiene otro mesero esta noche. Elige otro o pídele al administrador que lo libere.</td></tr>
+    <tr><td>Me equivoqué de salón</td><td>El administrador toca Liberar salón en Usuarios; luego sal y vuelve a entrar.</td></tr>
+    <tr><td>Una mesa sale con 🔒 y no me deja entrar</td><td>La abrió otra persona. Solo la atiende quien la abrió (o la caja).</td></tr>
+    <tr><td>No me aparece Anular</td><td>El producto ya salió de la barra. Pídele a la caja que lo anule.</td></tr>
+    <tr><td>No veo el botón de imprimir</td><td>Solo la caja imprime cuentas.</td></tr>
+    <tr><td>La caja no deja cobrar una mesa</td><td>Tiene clientes aparte sin pagar. Cóbralos primero.</td></tr>
     <tr><td>No puedo abrir una mesa</td><td>La caja está cerrada. El cajero debe abrirla.</td></tr>
     <tr><td>No puedo agregar a una mesa</td><td>La mesa ya pidió la cuenta. El cajero puede agregar el producto.</td></tr>
     <tr><td>Me equivoqué de producto</td><td>Si no lo has enviado, quítalo con 🗑 o −. Si ya lo enviaste, usa Anular con un motivo.</td></tr>
