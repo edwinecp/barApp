@@ -19,7 +19,7 @@ router.get('/', auth(), async (req, res) => {
   const mesas = (
     await query(`
       SELECT m.id, m.salon_id, m.nombre, m.capacidad, m.activa,
-             c.id AS cuenta_id, c.estado AS cuenta_estado, c.abierta_en, c.nombre_cliente,
+             c.id AS cuenta_id, c.estado AS cuenta_estado, c.abierta_en, c.nombre_cliente, c.impresa_en,
              COALESCE(t.total, 0) AS total,
              r.nombre AS reserva_nombre, r.personas AS reserva_personas,
              to_char(r.fecha_hora AT TIME ZONE $1, 'HH24:MI') AS reserva_hora
@@ -38,7 +38,7 @@ router.get('/', auth(), async (req, res) => {
 
   const cuentasNombre = (
     await query(`
-      SELECT c.id AS cuenta_id, c.salon_id, c.nombre_cliente, c.estado AS cuenta_estado, c.abierta_en,
+      SELECT c.id AS cuenta_id, c.salon_id, c.nombre_cliente, c.estado AS cuenta_estado, c.abierta_en, c.impresa_en,
              COALESCE(t.total, 0) AS total
       FROM cuentas c
       ${TOTAL_CUENTA}

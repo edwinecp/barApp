@@ -117,7 +117,7 @@ export default function Mesas() {
     navigate('/login', { replace: true });
   }
 
-  const clase = (estado) => (estado === 'por_cobrar' ? 'mesa cobrar' : estado ? 'mesa ocupada' : 'mesa');
+  const clase = (estado, impresa) => (impresa ? 'mesa impresa' : estado === 'por_cobrar' ? 'mesa cobrar' : estado ? 'mesa ocupada' : 'mesa');
 
   return (
     <main className="pantalla inicio">
@@ -191,6 +191,7 @@ export default function Mesas() {
         <span><i className="dot libre" /> Libre</span>
         <span><i className="dot ocupada" /> Ocupada</span>
         <span><i className="dot cobrar" /> Pidió la cuenta</span>
+        <span><i className="dot impresa" /> Cuenta impresa</span>
         <span><i className="dot reservada" /> Reservada</span>
       </div>
 
@@ -242,10 +243,10 @@ export default function Mesas() {
         {salon?.mesas
           .filter((m) => m.activa)
           .map((m) => (
-            <button key={m.id} className={!m.cuenta_id && m.reserva_nombre ? 'mesa reservada' : clase(m.cuenta_estado)} onClick={() => tocarMesa(m)}>
+            <button key={m.id} className={!m.cuenta_id && m.reserva_nombre ? 'mesa reservada' : clase(m.cuenta_estado, m.impresa_en)} onClick={() => tocarMesa(m)}>
               <span className="mesa-nombre">
                 {m.nombre}
-                {m.cuenta_estado === 'por_cobrar' && <em>CUENTA</em>}
+                {m.impresa_en ? <em className="listo">IMPRESA</em> : m.cuenta_estado === 'por_cobrar' && <em>CUENTA</em>}
                 {conListo.has(m.cuenta_id) && <em className="listo">LISTO</em>}
               </span>
               {m.cuenta_id ? (
@@ -267,7 +268,7 @@ export default function Mesas() {
             </button>
           ))}
         {salon?.cuentasNombre.map((c) => (
-          <button key={`c${c.cuenta_id}`} className={clase(c.cuenta_estado)} onClick={() => irACuenta(c.cuenta_id, c.cuenta_estado)}>
+          <button key={`c${c.cuenta_id}`} className={clase(c.cuenta_estado, c.impresa_en)} onClick={() => irACuenta(c.cuenta_id, c.cuenta_estado)}>
             <span className="mesa-nombre pequeno">{c.nombre_cliente}</span>
             <span>
               <strong>{dinero(c.total)}</strong>

@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { getUsuario } from '../sesion.js';
 import { dinero, METODOS, nombreMetodo } from '../formato.js';
-import { comprobante, imprimir, precuenta } from '../imprimir.js';
+import { comprobante, imprimir, imprimirCuenta } from '../imprimir.js';
 import { abrirCajon } from '../cajon.js';
 import { anularItem } from '../anular.js';
 
@@ -166,7 +166,7 @@ export default function Cobro() {
         </div>
       </header>
 
-      <button className="boton borde chico izquierda" onClick={() => imprimir(precuenta(cuenta))}>
+      <button className="boton borde chico izquierda" onClick={() => imprimirCuenta(cuenta, api)}>
         🖨 Imprimir cuenta
       </button>
 

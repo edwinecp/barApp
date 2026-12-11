@@ -139,6 +139,12 @@ const ESTILO = `
   p { margin: 8px 0 0; }
   .regla { border: 2px solid #000; padding: 6px 0; text-align: center; font-weight: 700; }`;
 
+// Imprime la cuenta y la marca como impresa (la mesa se ve en verde)
+export function imprimirCuenta(cuenta, api) {
+  imprimir(precuenta(cuenta));
+  api.post(`/cuentas/${cuenta.id}/impresa`).catch(() => {}); // si falla, solo no se pinta en verde
+}
+
 // Imprime un ticket con el diálogo del navegador (ahí se elige la impresora térmica)
 export function imprimir(cuerpo) {
   const marco = document.createElement('iframe');

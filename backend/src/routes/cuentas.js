@@ -162,7 +162,8 @@ async function agregarItems(db, cuentaId, items, usuario, rol) {
     }
   }
   // Si caja agrega otra ronda después de pedir la cuenta, vuelve a quedar abierta
-  await db.query("UPDATE cuentas SET estado = 'abierta' WHERE id = $1", [cuentaId]);
+  // y deja de estar impresa: la cuenta que tiene el mesero ya no está completa
+  await db.query("UPDATE cuentas SET estado = 'abierta', impresa_en = NULL WHERE id = $1", [cuentaId]);
 }
 
 // POST /api/cuentas/:id/items  { items: [{ producto_id, cantidad, nota }] }
@@ -194,6 +195,16 @@ router.post('/:id/pedir-cuenta', atienden, async (req, res) => {
   });
   avisar(req, 'mesas:update');
   res.json(await cargarCuenta(req.params.id));
+});
+
+// POST /api/cuentas/:id/impresa → se imprimió para entregarla (la mesa se ve en verde)
+router.post('/:id/impresa', atienden, async (req, res) => {
+  await tx(async (db) => {
+    await cuentaAbierta(db, req.params.id);
+    await db.query('UPDATE cuentas SET impresa_en = now() WHERE id = $1', [req.params.id]);
+  });
+  avisar(req, 'mesas:update');
+  res.json({ ok: true });
 });
 
 // POST /api/cuentas/:id/items/:itemId/anular  { motivo, cantidad? }
