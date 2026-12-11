@@ -3,7 +3,7 @@ import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import api, { mensajeError } from '../api.js';
 import { useEvento } from '../tiempoReal.js';
 import FotoProducto from '../FotoProducto.jsx';
-import { imprimirCuenta } from '../imprimir.js';
+import { imprimirCuenta, imprimirCuentas } from '../imprimir.js';
 import { anularItem } from '../anular.js';
 import { puede } from '../sesion.js';
 import { buscarProductos, dinero, minutosDesde, tiempo } from '../formato.js';
@@ -12,6 +12,10 @@ const ESTADOS = { pendiente: 'En barra', listo: 'Listo', entregado: 'Entregado',
 let siguienteClave = 1;
 
 export default function Pedido() {
+  return <PedidoCuenta key={useLocation().key} />;
+}
+
+function PedidoCuenta() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { state: destinoNuevo } = useLocation(); // en /cuenta/nueva: la mesa o el nombre que se tocó en Mesas
@@ -96,9 +100,9 @@ export default function Pedido() {
     setError('');
     try {
       const items = nuevos.map(({ producto_id, cantidad, nota }) => ({ producto_id, cantidad, nota }));
-      const { mesa_id, salon_id, nombre_cliente } = cuenta;
+      const { mesa_id, salon_id, nombre_cliente, cuenta_padre_id } = cuenta;
       const { data } = nueva
-        ? await api.post('/cuentas', { mesa_id, salon_id, nombre_cliente, items })
+        ? await api.post('/cuentas', { mesa_id, salon_id, nombre_cliente, cuenta_padre_id, items })
         : await api.post(`/cuentas/${id}/items`, { items });
       setCuenta(data);
       if (nueva) navigate(`/cuenta/${data.id}`, { replace: true });
@@ -119,6 +123,26 @@ export default function Pedido() {
     try {
       const { data } = await api.put(`/cuentas/${id}/nombre`, { nombre_cliente: nombre });
       setCuenta(data);
+    } catch (e) {
+      setError(mensajeError(e));
+    }
+  }
+
+  // Otro cliente en la misma mesa: su propia cuenta, que nace con su primer pedido
+  function nuevoCliente() {
+    const nombre = window.prompt('Nombre del cliente')?.trim();
+    if (!nombre) return;
+    const padre = cuenta.cuenta_padre_id ?? cuenta.id;
+    navigate('/cuenta/nueva', {
+      state: { cuenta_padre_id: padre, nombre_cliente: nombre, mesa_nombre: cuenta.mesa_nombre, salon_id: cuenta.salon_id, salon_nombre: cuenta.salon_nombre },
+    });
+  }
+
+  // Una cuenta impresa por cliente, una debajo de otra (la térmica corta entre cada una)
+  async function imprimirTodas() {
+    try {
+      const todas = await Promise.all(cuenta.clientes.map((c) => api.get(`/cuentas/${c.id}`).then((r) => r.data)));
+      imprimirCuentas(todas.filter((c) => c.total > 0), api);
     } catch (e) {
       setError(mensajeError(e));
     }
@@ -181,6 +205,26 @@ export default function Pedido() {
           </button>
         )}
       </header>
+
+      {!nueva && cuenta.mesa_nombre && (cuenta.clientes.length > 1 || !cerrada) && (
+        <nav className="pestanas" aria-label="Clientes de la mesa">
+          {cuenta.clientes.map((c) => (
+            <button
+              key={c.id}
+              className={c.id === cuenta.id ? 'pestana activa' : 'pestana'}
+              aria-current={c.id === cuenta.id}
+              onClick={() => c.id !== cuenta.id && navigate(`/cuenta/${c.id}`, { replace: true })}
+            >
+              {c.nombre_cliente || 'Mesa'}
+              <span className="contador">{dinero(c.total)}</span>
+            </button>
+          ))}
+          <button className="pestana" onClick={nuevoCliente}>+ Cliente</button>
+          {cuenta.clientes.length > 1 && (
+            <button className="pestana" onClick={imprimirTodas}>🖨 Todas</button>
+          )}
+        </nav>
+      )}
 
       {error && <p className="error" role="alert">{error}</p>}
       {cerrada && (

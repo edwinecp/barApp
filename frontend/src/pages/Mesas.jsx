@@ -297,6 +297,7 @@ export default function Mesas() {
                 <span>
                   {ajena(m) && <small className="cliente">🔒 Otro mesero</small>}
                   {m.nombre_cliente && <small className="cliente">{m.nombre_cliente}</small>}
+                  {m.clientes > 0 && <small className="cliente">+{m.clientes} {m.clientes === 1 ? 'cliente' : 'clientes'} aparte</small>}
                   <strong>{dinero(m.total)}</strong>
                   <small>{tiempo(minutosDesde(m.abierta_en))}</small>
                 </span>
@@ -314,7 +315,7 @@ export default function Mesas() {
           ))}
         {salon?.cuentasNombre.map((c) => (
           <button key={`c${c.cuenta_id}`} className={`${clase(c.cuenta_estado, c.impresa_en)}${ajena(c) ? ' ajena' : ''}`} onClick={() => (ajena(c) ? setError(`La cuenta de ${c.nombre_cliente} la atiende otro mesero`) : irACuenta(c.cuenta_id, c.cuenta_estado))}>
-            <span className="mesa-nombre pequeno">{c.nombre_cliente}</span>
+            <span className="mesa-nombre pequeno">{c.mesa_padre && !c.nombre_cliente.startsWith('Mesa ') ? `Mesa ${c.mesa_padre} · ${c.nombre_cliente}` : c.nombre_cliente}</span>
             <span>
               <strong>{dinero(c.total)}</strong>
               <small>{tiempo(minutosDesde(c.abierta_en))}</small>

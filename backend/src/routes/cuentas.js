@@ -16,7 +16,8 @@ async function cargarCuenta(id, db = { query }) {
     `SELECT c.*, m.nombre AS mesa_nombre, s.nombre AS salon_nombre, u.nombre AS mesero_nombre
      FROM cuentas c
      JOIN salones s ON s.id = c.salon_id
-     LEFT JOIN mesas m ON m.id = c.mesa_id
+     LEFT JOIN cuentas pc ON pc.id = c.cuenta_padre_id
+     LEFT JOIN mesas m ON m.id = COALESCE(c.mesa_id, pc.mesa_id)  -- un cliente de la mesa muestra la mesa
      LEFT JOIN usuarios u ON u.id = c.mesero_id
      WHERE c.id = $1`,
     [id],
@@ -41,6 +42,15 @@ async function cargarCuenta(id, db = { query }) {
     .reduce((suma, i) => suma + i.cantidad * i.precio_unit, 0);
   cuenta.descuento = montoDescuento(cuenta, cuenta.subtotal);
   cuenta.total = cuenta.subtotal - cuenta.descuento;
+  // Las cuentas abiertas de la misma mesa: la principal y la de cada cliente (o cuenta aparte)
+  cuenta.clientes = (
+    await db.query(
+      `SELECT c.id, c.nombre_cliente, c.estado, c.cuenta_padre_id IS NULL AS principal,
+              COALESCE((SELECT SUM(cantidad * precio_unit) FROM pedido_items WHERE cuenta_id = c.id AND estado <> 'anulado'), 0) AS total
+       FROM cuentas c WHERE (c.id = $1 OR c.cuenta_padre_id = $1) AND c.estado IN ('abierta', 'por_cobrar') ORDER BY c.id`,
+      [cuenta.cuenta_padre_id ?? cuenta.id],
+    )
+  ).rows;
   return cuenta;
 }
 
@@ -67,6 +77,11 @@ router.post('/', atienden, async (req, res) => {
   const { mesa_id } = req.body ?? {};
   const nombre = req.body?.nombre_cliente?.trim() || null;
   const items = leerItems(req.body);
+  if (req.body?.cuenta_padre_id) {
+    const id = await tx((db) => nuevoCliente(db, req.body.cuenta_padre_id, nombre, items, req.user));
+    avisar(req, 'mesas:update', 'barra:update');
+    return res.status(201).json(await cargarCuenta(id));
+  }
   if (!mesa_id) throw httpError(400, 'Elige la mesa');
 
   const id = await tx(async (db) => {
@@ -108,6 +123,22 @@ router.post('/', atienden, async (req, res) => {
   avisar(req, 'mesas:update', 'barra:update');
   res.status(201).json(await cargarCuenta(id));
 });
+
+// Varios clientes en una mesa: cada uno tiene su cuenta (hija de la de la mesa), sus pedidos y se cobra aparte.
+// Nace con su primer pedido, como cualquier cuenta. La atiende el mismo mesero de la mesa.
+async function nuevoCliente(db, padreId, nombre, items, usuario) {
+  if (!nombre) throw httpError(400, 'Escribe el nombre del cliente');
+  await cuentaAbierta(db, padreId, usuario);
+  const padre = (await db.query('SELECT salon_id, mesa_id, mesero_id, turno_id FROM cuentas WHERE id = $1', [padreId])).rows[0];
+  if (!padre.mesa_id) throw httpError(400, 'Los clientes se agregan desde la cuenta de la mesa');
+  const { rows } = await db.query(
+    `INSERT INTO cuentas (salon_id, nombre_cliente, mesero_id, turno_id, cuenta_padre_id)
+     VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+    [padre.salon_id, nombre.slice(0, 40), padre.mesero_id, padre.turno_id, padreId],
+  );
+  await agregarItems(db, rows[0].id, items, usuario.id, usuario.rol);
+  return rows[0].id;
+}
 
 // GET /api/cuentas/:id
 router.get('/:id', auth(), async (req, res) => {
@@ -354,7 +385,8 @@ router.post('/:id/dividir', atienden, async (req, res) => {
     }
     if (quedan <= 0) throw httpError(400, 'Deja al menos un producto en la cuenta original');
 
-    const nombre = `${cuenta.mesa_nombre ? `Mesa ${cuenta.mesa_nombre}` : cuenta.nombre_cliente} · aparte`;
+    // La mesa ya se muestra al lado (es cuenta hija): solo el nombre
+    const nombre = cuenta.mesa_id ? 'Aparte' : `${cuenta.nombre_cliente} · aparte`;
     const { rows } = await db.query(
       `INSERT INTO cuentas (salon_id, nombre_cliente, mesero_id, turno_id, estado, cuenta_padre_id)
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
@@ -421,6 +453,10 @@ router.post('/:id/pagar', cobran, async (req, res) => {
     await cuentaAbierta(db, req.params.id, req.user);
     const cuenta = await cargarCuenta(req.params.id, db); // mismo cálculo de total y descuento que ve la cajera
     if (!cuenta.items.some((i) => i.estado !== 'anulado')) throw httpError(400, 'La cuenta no tiene consumos');
+    const pendientes = cuenta.clientes.filter((c) => c.id !== cuenta.id);
+    if (cuenta.mesa_id && pendientes.length) {
+      throw httpError(400, `Primero cobra a los demás de esta mesa: ${pendientes.map((c) => c.nombre_cliente).join(', ')}`);
+    }
     const total = cuenta.total;
     // Si todo fue cortesía o descuento, se cierra en $0 sin medio de pago
     if (!pagos.length && total + propina > 0) throw httpError(400, 'Agrega al menos un medio de pago');

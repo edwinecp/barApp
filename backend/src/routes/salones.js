@@ -21,6 +21,7 @@ router.get('/', auth(), async (req, res) => {
       SELECT m.id, m.salon_id, m.nombre, m.capacidad, m.activa,
              c.id AS cuenta_id, c.estado AS cuenta_estado, c.abierta_en, c.nombre_cliente, c.impresa_en, c.mesero_id,
              COALESCE(t.total, 0) AS total,
+             (SELECT count(*) FROM cuentas h WHERE h.cuenta_padre_id = c.id AND h.estado IN ('abierta', 'por_cobrar')) AS clientes,
              r.nombre AS reserva_nombre, r.personas AS reserva_personas,
              to_char(r.fecha_hora AT TIME ZONE $1, 'HH24:MI') AS reserva_hora
       FROM mesas m
@@ -39,8 +40,10 @@ router.get('/', auth(), async (req, res) => {
   const cuentasNombre = (
     await query(`
       SELECT c.id AS cuenta_id, c.salon_id, c.nombre_cliente, c.estado AS cuenta_estado, c.abierta_en, c.impresa_en, c.mesero_id,
-             COALESCE(t.total, 0) AS total
+             COALESCE(t.total, 0) AS total, pm.nombre AS mesa_padre
       FROM cuentas c
+      LEFT JOIN cuentas pc ON pc.id = c.cuenta_padre_id
+      LEFT JOIN mesas pm ON pm.id = pc.mesa_id
       ${TOTAL_CUENTA}
       WHERE c.mesa_id IS NULL AND c.estado IN ('abierta', 'por_cobrar')
       ORDER BY c.abierta_en`)

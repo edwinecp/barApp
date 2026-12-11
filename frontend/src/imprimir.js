@@ -137,12 +137,20 @@ const ESTILO = `
   .nota { font-size: 13px; padding-left: 14px; }
   hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
   p { margin: 8px 0 0; }
+  .corte { break-after: page; }
   .regla { border: 2px solid #000; padding: 6px 0; text-align: center; font-weight: 700; }`;
 
 // Imprime la cuenta y la marca como impresa (la mesa se ve en verde)
 export function imprimirCuenta(cuenta, api) {
   imprimir(precuenta(cuenta));
   api.post(`/cuentas/${cuenta.id}/impresa`).catch(() => {}); // si falla, solo no se pinta en verde
+}
+
+// Varias cuentas (una por cliente de la mesa) en una sola impresión, con corte entre cada una
+export function imprimirCuentas(cuentas, api) {
+  if (!cuentas.length) return;
+  imprimir(cuentas.map((c) => precuenta(c)).join('<div class="corte"></div>'));
+  for (const c of cuentas) api.post(`/cuentas/${c.id}/impresa`).catch(() => {});
 }
 
 // Imprime un ticket con el diálogo del navegador (ahí se elige la impresora térmica)
