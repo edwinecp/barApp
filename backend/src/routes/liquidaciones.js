@@ -2,8 +2,8 @@ import { Router } from 'express';
 import { NOCHE, nocheDe, query, tx } from '../db.js';
 import { auth } from '../auth.js';
 import { httpError } from '../errores.js';
-import { pagoMesero } from '../liquidacion.js';
-import { validarPago } from './configuracion.js';
+import { pagoMesero, partirPropina } from '../liquidacion.js';
+import { leerConfiguracion, validarPago } from './configuracion.js';
 
 const router = Router();
 // El cajero liquida cada noche al cerrar; las anulaciones quedan con motivo y usuario
@@ -64,10 +64,11 @@ router.post('/', liquidan, async (req, res) => {
     if (n.abiertos) throw httpError(400, 'Cierra la caja antes de liquidar: todavía pueden entrar ventas');
     const m = n.meseros.find((x) => x.id === Number(usuario_id));
     if (!m) throw httpError(404, 'No está en la nómina de esa noche');
+    const propina = partirPropina(m.propinas, (await leerConfiguracion(db)).fondo_pct);
     await db.query(
-      `INSERT INTO liquidaciones (noche, usuario_id, tipo, valor, ventas, propinas, pago, creado_por)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [noche, m.id, tipo, valor, m.ventas, m.propinas, pagoMesero(tipo, valor, m.ventas), req.user.id],
+      `INSERT INTO liquidaciones (noche, usuario_id, tipo, valor, ventas, propinas, fondo, pago, creado_por)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [noche, m.id, tipo, valor, m.ventas, propina.mesero, propina.fondo, pagoMesero(tipo, valor, m.ventas), req.user.id],
     );
   }).catch((e) => {
     if (e.code === '23505') throw httpError(400, 'Ya está liquidado esa noche');
@@ -87,6 +88,60 @@ router.post('/:id/anular', liquidan, async (req, res) => {
   );
   if (!rows[0]) throw httpError(404, 'Esa liquidación no existe o ya está anulada');
   res.json(await cargarNoche(rows[0].noche));
+});
+
+// Fondo de propinas del personal: entra lo retenido en cada liquidación vigente y sale lo repartido
+const SALDO = `SELECT (SELECT COALESCE(SUM(fondo), 0) FROM liquidaciones WHERE anulada_en IS NULL)
+                    - (SELECT COALESCE(SUM(monto), 0) FROM fondo_repartos WHERE anulado_en IS NULL) AS saldo`;
+
+async function cargarFondo(db = { query }) {
+  const { saldo } = (await db.query(SALDO)).rows[0];
+  const entrado = (await db.query('SELECT COALESCE(SUM(fondo), 0) AS total FROM liquidaciones WHERE anulada_en IS NULL')).rows[0].total;
+  const repartos = (
+    await db.query(
+      `SELECT f.id, f.monto, f.nota, f.creado_en, f.anulado_en, f.anulado_motivo, u.nombre, u.cargo, u.rol
+       FROM fondo_repartos f JOIN usuarios u ON u.id = f.usuario_id
+       ORDER BY f.id DESC LIMIT 30`,
+    )
+  ).rows;
+  return { saldo, entrado, repartos };
+}
+
+// GET /api/liquidaciones/fondo → saldo del fondo y últimos repartos
+router.get('/fondo', liquidan, async (req, res) => {
+  res.json(await cargarFondo());
+});
+
+// POST /api/liquidaciones/fondo  { usuario_id, monto, nota } → saca plata del fondo para una persona
+router.post('/fondo', liquidan, async (req, res) => {
+  const monto = Math.round(Number(req.body?.monto ?? NaN));
+  if (!(monto > 0)) throw httpError(400, 'Escribe cuánto se le da');
+  await tx(async (db) => {
+    await db.query('LOCK TABLE fondo_repartos IN EXCLUSIVE MODE'); // dos repartos a la vez no pueden pasarse del saldo
+    const u = (await db.query('SELECT id FROM usuarios WHERE id = $1 AND activo', [req.body?.usuario_id])).rows[0];
+    if (!u) throw httpError(400, 'Elige a quién se le da');
+    const { saldo } = (await db.query(SALDO)).rows[0];
+    if (monto > saldo) throw httpError(400, `En el fondo solo hay ${Math.round(saldo)}`);
+    await db.query('INSERT INTO fondo_repartos (usuario_id, monto, nota, creado_por) VALUES ($1, $2, $3, $4)', [
+      u.id,
+      monto,
+      req.body?.nota?.trim() || null,
+      req.user.id,
+    ]);
+  });
+  res.status(201).json(await cargarFondo());
+});
+
+// POST /api/liquidaciones/fondo/:id/anular  { motivo } → la plata vuelve al fondo
+router.post('/fondo/:id/anular', liquidan, async (req, res) => {
+  const motivo = req.body?.motivo?.trim();
+  if (!motivo) throw httpError(400, 'Escribe el motivo');
+  const { rowCount } = await query(
+    'UPDATE fondo_repartos SET anulado_en = now(), anulado_por = $2, anulado_motivo = $3 WHERE id = $1 AND anulado_en IS NULL',
+    [req.params.id, req.user.id, motivo],
+  );
+  if (!rowCount) throw httpError(404, 'Ese reparto no existe o ya está anulado');
+  res.json(await cargarFondo());
 });
 
 export default router;

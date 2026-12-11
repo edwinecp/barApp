@@ -62,7 +62,7 @@ export default function Ajustes() {
           </section>
           <section className="tarjeta">
             <div className="negrita grande-texto">Pago de los meseros</div>
-            <p className="tenue pequeno">Cómo se liquida cada noche. Las propinas de cada mesero se suman siempre. Se puede cambiar por mesero al liquidar.</p>
+            <p className="tenue pequeno">Cómo se liquida cada noche. Las propinas de cada mesero se suman siempre (menos lo del fondo del personal). Se puede cambiar por mesero al liquidar.</p>
             <FormaDePago
               id="ajustes"
               tipo={f.liquidacion_tipo}
@@ -81,6 +81,26 @@ export default function Ajustes() {
               tipo={f.cajero_tipo}
               valor={f.cajero_valor}
               onCambio={(tipo, valor) => cambiar({ cajero_tipo: tipo, cajero_valor: valor })}
+            />
+          </section>
+          <section className="tarjeta">
+            <div className="negrita grande-texto">Fondo de propinas del personal</div>
+            <p className="tenue pequeno">
+              % de las propinas de cada mesero que queda aparte al liquidarlo, para repartir después al personal de aseo y servicios
+              varios (en Nómina). 0 = el mesero se lleva todas sus propinas.
+            </p>
+            <label className="oculto" htmlFor="fondo-pct">Porcentaje para el fondo</label>
+            <input
+              id="fondo-pct"
+              className="campo"
+              type="number"
+              min="0"
+              max="100"
+              step="any"
+              inputMode="decimal"
+              placeholder="%"
+              value={f.fondo_pct}
+              onChange={(e) => cambiar({ fondo_pct: e.target.value })}
             />
           </section>
           <button className="boton principal ancho">Guardar</button>

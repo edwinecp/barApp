@@ -112,7 +112,7 @@ hr { border: 0; border-top: 1px solid #2e2823; margin: 6px 0; }
 .hoja { margin: 4px -16px -24px; padding: 16px 16px 20px; border-radius: 22px 22px 0 0; background: var(--superficie-2); display: flex; flex-direction: column; gap: 10px; position: sticky; bottom: 0; }
 .hoja-titulo { display: flex; justify-content: space-between; font-size: 12px; color: var(--tenue); font-weight: 600; }
 .linea { display: flex; align-items: center; gap: 10px; font-size: 14px; }
-.linea.tachada { opacity: 0.5; text-decoration: line-through; }
+.linea.tachada, .fila-precio.tachada { opacity: 0.5; text-decoration: line-through; }
 .cantidad { width: 30px; height: 30px; border-radius: 8px; background: var(--fondo); border: none; display: grid; place-items: center; font-weight: 700; flex: none; }
 .nota { width: 100%; background: transparent; border: none; border-bottom: 1px dashed var(--borde); color: var(--ambar); font-size: 12px; padding: 2px 0; }
 .enviados summary { font-size: 13px; color: var(--tenue); cursor: pointer; padding: 4px 0; }

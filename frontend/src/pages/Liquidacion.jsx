@@ -93,6 +93,7 @@ export default function Liquidacion() {
               )}
             </section>
           ))}
+          <Fondo personas={datos.meseros} />
           {liquidados.length > 0 && (
             <section className="tarjeta">
               <div className="fila-precio total">
@@ -107,6 +108,89 @@ export default function Liquidacion() {
   );
 }
 
+// Fondo de propinas del personal: se llena al liquidar a los meseros y se reparte cuando se decida
+function Fondo({ personas }) {
+  const [fondo, setFondo] = useState(null);
+  const [f, setF] = useState({ usuario_id: '', monto: '', nota: '' });
+  const [error, setError] = useState('');
+
+  const cargar = useCallback(async () => {
+    try {
+      setFondo((await api.get('/liquidaciones/fondo')).data);
+    } catch (e) {
+      setError(mensajeError(e));
+    }
+  }, []);
+  useEffect(() => {
+    cargar();
+  }, [cargar, personas]); // personas cambia al liquidar o anular: el saldo también
+
+  async function hacer(llamada) {
+    try {
+      setFondo((await llamada()).data);
+      setError('');
+      return true;
+    } catch (e) {
+      setError(mensajeError(e));
+      return false;
+    }
+  }
+
+  async function repartir(e) {
+    e.preventDefault();
+    if (await hacer(() => api.post('/liquidaciones/fondo', f))) setF({ usuario_id: '', monto: '', nota: '' });
+  }
+
+  function anular(r) {
+    const motivo = window.prompt(`¿Por qué se anula lo entregado a ${r.nombre}?`);
+    if (motivo?.trim()) hacer(() => api.post(`/liquidaciones/fondo/${r.id}/anular`, { motivo }));
+  }
+
+  if (!fondo) return error ? <p className="error" role="alert">{error}</p> : null;
+  return (
+    <section className="tarjeta" aria-label="Fondo de propinas del personal">
+      <div className="fila-precio">
+        <span className="negrita grande-texto">Fondo de propinas</span>
+        <span className="negrita grande-texto ambar">{dinero(fondo.saldo)}</span>
+      </div>
+      <p className="tenue pequeno">
+        Lo que se aparta de las propinas de los meseros al liquidarlos (el % está en Ajustes), para el personal de aseo y servicios varios.
+      </p>
+      <form className="formulario" onSubmit={repartir}>
+        <label className="oculto" htmlFor="fondo-persona">A quién</label>
+        <select id="fondo-persona" className="campo" value={f.usuario_id} onChange={(e) => setF({ ...f, usuario_id: e.target.value })}>
+          <option value="">¿A quién se le da?</option>
+          {personas.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.nombre} · {(p.rol === 'personal' && p.cargo) || ROL[p.rol]}
+            </option>
+          ))}
+        </select>
+        <div className="fila">
+          <label className="oculto" htmlFor="fondo-monto">Valor</label>
+          <input id="fondo-monto" className="campo" type="number" min="1" inputMode="numeric" placeholder="$" value={f.monto} onChange={(e) => setF({ ...f, monto: e.target.value })} />
+          <label className="oculto" htmlFor="fondo-nota">Nota</label>
+          <input id="fondo-nota" className="campo" placeholder="Nota (opcional)" value={f.nota} onChange={(e) => setF({ ...f, nota: e.target.value })} />
+        </div>
+        <button className="boton borde" disabled={!f.usuario_id || !(Number(f.monto) > 0)}>Entregar del fondo</button>
+      </form>
+      {error && <p className="error" role="alert">{error}</p>}
+      {fondo.repartos.map((r) => (
+        <div key={r.id} className={r.anulado_en ? 'fila-precio pequeno tachada' : 'fila-precio pequeno'}>
+          <span>
+            {new Date(r.creado_en).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', timeZone: 'America/Bogota' })} · {r.nombre}
+            {r.nota && <span className="tenue"> · {r.nota}</span>}
+            {!r.anulado_en && (
+              <button type="button" className="enlace" onClick={() => anular(r)}> Anular</button>
+            )}
+          </span>
+          <span>{dinero(r.monto)}</span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 const textoPago = (tipo, valor, ventas) => (tipo === 'porcentaje' ? `${valor || 0} % de ${dinero(ventas)}` : 'Valor fijo');
 
 // Lo que se propone al liquidar, según el rol (se puede cambiar antes de liquidar)
@@ -116,7 +200,13 @@ function pagoInicial(m, config) {
   return { tipo: config.liquidacion_tipo, valor: config.liquidacion_valor };
 }
 
-function Desglose({ tipo, valor, ventas, propinas, pago }) {
+// Parte las propinas como el servidor: el % del fondo en pesos enteros, el resto para el mesero
+const partir = (propinas, pct) => {
+  const fondo = Math.round((propinas * (Number(pct) || 0)) / 100);
+  return { propinas: propinas - fondo, fondo };
+};
+
+function Desglose({ tipo, valor, ventas, propinas, fondo, pago }) {
   return (
     <>
       <div className="fila-precio">
@@ -125,8 +215,14 @@ function Desglose({ tipo, valor, ventas, propinas, pago }) {
       </div>
       {propinas > 0 && (
         <div className="fila-precio">
-          <span className="tenue">Propinas</span>
+          <span className="tenue">Propinas{fondo > 0 && ' (su parte)'}</span>
           <span>{dinero(propinas)}</span>
+        </div>
+      )}
+      {fondo > 0 && (
+        <div className="fila-precio pequeno">
+          <span className="tenue">Al fondo del personal</span>
+          <span className="tenue">{dinero(fondo)}</span>
         </div>
       )}
       <div className="fila-precio total">
@@ -155,7 +251,7 @@ function PorLiquidar({ mesero, config, cerrada, onLiquidar }) {
         tipo={pago.tipo}
         valor={n}
         ventas={mesero.ventas}
-        propinas={mesero.propinas}
+        {...partir(mesero.propinas, config.fondo_pct)}
         pago={pago.tipo === 'porcentaje' ? Math.round((mesero.ventas * n) / 100) : n}
       />
       <button className="boton principal" disabled={!cerrada || pago.valor === ''} onClick={() => onLiquidar(pago.tipo, pago.valor)}>
@@ -170,7 +266,7 @@ function Liquidado({ mesero, onAnular }) {
   return (
     <>
       <Desglose {...l} />
-      {(l.ventas !== mesero.ventas || l.propinas !== mesero.propinas) && (
+      {(l.ventas !== mesero.ventas || l.propinas + l.fondo !== mesero.propinas) && (
         <p className="aviso pequeno">Hubo cobros después de liquidar. Anúlala y vuelve a liquidar para incluirlos.</p>
       )}
       <button className="enlace izquierda" onClick={onAnular}>Anular liquidación</button>

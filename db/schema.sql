@@ -3,7 +3,7 @@
 
 SET search_path TO bar_app;  -- nunca en public: la base es compartida con Futarix
 
-DROP TABLE IF EXISTS accesos, liquidaciones, configuracion, reservas, promociones, conteos, movimientos_inv, pagos, pedido_items, cuentas, turno_cierres,
+DROP TABLE IF EXISTS fondo_repartos, accesos, liquidaciones, configuracion, reservas, promociones, conteos, movimientos_inv, pagos, pedido_items, cuentas, turno_cierres,
   turnos, recetas, insumos, productos, categorias, salon_meseros, mesas, salones, usuarios, migraciones CASCADE;
 
 -- Migraciones ya aplicadas (db/migraciones). db:setup las marca todas, porque este archivo ya las incluye.
@@ -241,7 +241,8 @@ CREATE TABLE configuracion (
   liquidacion_tipo TEXT NOT NULL DEFAULT 'porcentaje' CHECK (liquidacion_tipo IN ('porcentaje', 'fijo')),
   liquidacion_valor NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (liquidacion_valor >= 0),
   cajero_tipo TEXT NOT NULL DEFAULT 'fijo' CHECK (cajero_tipo IN ('porcentaje', 'fijo')),  -- 016
-  cajero_valor NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (cajero_valor >= 0)
+  cajero_valor NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (cajero_valor >= 0),
+  fondo_pct NUMERIC(5,2) NOT NULL DEFAULT 15 CHECK (fondo_pct BETWEEN 0 AND 100)  -- % de las propinas al fondo del personal (018)
 );
 INSERT INTO configuracion DEFAULT VALUES;
 
@@ -253,7 +254,8 @@ CREATE TABLE liquidaciones (
   tipo TEXT NOT NULL CHECK (tipo IN ('porcentaje', 'fijo')),
   valor NUMERIC(12,2) NOT NULL CHECK (valor >= 0),  -- el % o los pesos
   ventas NUMERIC(12,2) NOT NULL,                    -- congeladas al liquidar
-  propinas NUMERIC(12,2) NOT NULL,
+  propinas NUMERIC(12,2) NOT NULL,                  -- la parte del mesero (sin lo del fondo, 018)
+  fondo NUMERIC(12,2) NOT NULL DEFAULT 0,           -- lo de sus propinas que quedó para el fondo del personal (018)
   pago NUMERIC(12,2) NOT NULL,                      -- lo que da el % o el valor fijo
   total NUMERIC(12,2) GENERATED ALWAYS AS (pago + propinas) STORED,
   creado_por INT REFERENCES usuarios(id),
@@ -263,6 +265,19 @@ CREATE TABLE liquidaciones (
   anulada_motivo TEXT
 );
 CREATE UNIQUE INDEX liquidaciones_una_por_noche ON liquidaciones (noche, usuario_id) WHERE anulada_en IS NULL;
+
+-- Repartos del fondo de propinas al personal. Se anulan, no se borran (migración 018)
+CREATE TABLE fondo_repartos (
+  id SERIAL PRIMARY KEY,
+  usuario_id INT NOT NULL REFERENCES usuarios(id),
+  monto NUMERIC(12,2) NOT NULL CHECK (monto > 0),
+  nota TEXT,
+  creado_por INT REFERENCES usuarios(id),
+  creado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+  anulado_por INT REFERENCES usuarios(id),
+  anulado_en TIMESTAMPTZ,
+  anulado_motivo TEXT
+);
 
 -- promociones se crea después de pedido_items (migración 008)
 ALTER TABLE pedido_items ADD CONSTRAINT pedido_items_promocion_fk FOREIGN KEY (promocion_id) REFERENCES promociones(id);

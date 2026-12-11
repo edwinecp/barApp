@@ -3,3 +3,9 @@ export const pagoMesero = (tipo, valor, ventas) => (tipo === 'porcentaje' ? Math
 
 // Del efectivo contado al cerrar, lo que se queda de base: nunca más de lo que hay (baseFija null = no hay base fija)
 export const baseQueSeQueda = (contado, baseFija) => Math.min(contado, baseFija ?? 0);
+
+// Propinas del mesero: el pct va al fondo del personal (en pesos enteros) y el resto es suyo
+export function partirPropina(propinas, pct) {
+  const fondo = Math.round((propinas * pct) / 100);
+  return { mesero: propinas - fondo, fondo };
+}
