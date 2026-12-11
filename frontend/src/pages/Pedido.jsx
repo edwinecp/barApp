@@ -309,7 +309,7 @@ export default function Pedido() {
                 {i.nota && <div className="tenue pequeno">{i.nota}</div>}
               </div>
               <span className={`estado ${i.estado}`}>{ESTADOS[i.estado]}</span>
-              {i.estado !== 'anulado' && ['abierta', 'por_cobrar'].includes(cuenta.estado) && (
+              {(i.estado === 'pendiente' || (i.estado !== 'anulado' && puede('admin', 'cajero'))) && ['abierta', 'por_cobrar'].includes(cuenta.estado) && (
                 <button className="boton borde chico rojo" aria-label={`Anular ${i.nombre}`} onClick={() => anular(i)}>
                   Anular
                 </button>

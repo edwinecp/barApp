@@ -204,10 +204,13 @@ router.post('/:id/items/:itemId/anular', atienden, async (req, res) => {
   await tx(async (db) => {
     await cuentaAbierta(db, req.params.id);
     const { rows } = await db.query(
-      "SELECT id, cantidad FROM pedido_items WHERE id = $1 AND cuenta_id = $2 AND estado <> 'anulado' FOR UPDATE",
+      "SELECT id, cantidad, estado FROM pedido_items WHERE id = $1 AND cuenta_id = $2 AND estado <> 'anulado' FOR UPDATE",
       [req.params.itemId, req.params.id],
     );
     if (!rows[0]) throw httpError(404, 'Producto no encontrado en la cuenta');
+    if (rows[0].estado !== 'pendiente' && req.user.rol === 'mesero') {
+      throw httpError(403, 'Este producto ya salió de la barra: solo caja puede anularlo');
+    }
     const k = req.body?.cantidad === undefined ? rows[0].cantidad : Number(req.body.cantidad);
     if (!Number.isInteger(k) || k < 1 || k > rows[0].cantidad) throw httpError(400, 'Cantidad a anular inválida');
     // Solo una parte: se separa en su propia línea y se anula esa
