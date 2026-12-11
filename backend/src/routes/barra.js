@@ -56,7 +56,7 @@ router.get('/', auth(), async (req, res) => {
 });
 
 // POST /api/barra/listo  { ids: [1, 2, 3] }
-router.post('/listo', auth(['admin', 'bartender']), async (req, res) => {
+router.post('/listo', auth(['admin', 'cajero', 'bartender']), async (req, res) => {
   const ids = idsValidos(req.body?.ids);
   await query("UPDATE pedido_items SET estado = 'listo' WHERE id = ANY($1::int[]) AND estado = 'pendiente'", [ids]);
   avisar(req, 'barra:update');
