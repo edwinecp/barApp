@@ -283,5 +283,21 @@ CREATE TABLE fondo_repartos (
 ALTER TABLE usuarios ADD COLUMN salon_id INT REFERENCES salones(id);
 ALTER TABLE usuarios ADD COLUMN salon_noche DATE;  -- noche para la que eligió el salón: vale toda esa noche (020)
 
+-- Login rápido (migración 021): huella del PIN (HMAC con clave del servidor) para buscar al usuario sin comparar su PIN contra todos.
+-- La llena el login la primera vez que cada uno entra; si se cambia el PIN, el trigger la borra y se vuelve a llenar.
+ALTER TABLE usuarios ADD COLUMN pin_indice TEXT;
+CREATE INDEX usuarios_pin_indice ON usuarios (pin_indice);
+
+CREATE OR REPLACE FUNCTION borrar_huella_pin() RETURNS trigger AS $
+BEGIN
+  IF NEW.pin_hash IS DISTINCT FROM OLD.pin_hash AND NEW.pin_indice IS NOT DISTINCT FROM OLD.pin_indice THEN
+    NEW.pin_indice := NULL;
+  END IF;
+  RETURN NEW;
+END $ LANGUAGE plpgsql;
+
+CREATE TRIGGER usuarios_huella_pin BEFORE UPDATE OF pin_hash ON usuarios
+  FOR EACH ROW EXECUTE FUNCTION borrar_huella_pin();
+
 -- promociones se crea después de pedido_items (migración 008)
 ALTER TABLE pedido_items ADD CONSTRAINT pedido_items_promocion_fk FOREIGN KEY (promocion_id) REFERENCES promociones(id);

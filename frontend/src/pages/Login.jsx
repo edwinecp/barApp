@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { guardarSesion, inicioPara } from '../sesion.js';
@@ -46,6 +46,21 @@ export default function Login() {
       setCargando(false);
     }
   }
+
+  // En el PC también se puede escribir el PIN con el teclado (números, borrar y Enter)
+  useEffect(() => {
+    function alTeclear(e) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const digito = /^\d$/.test(e.key) ? e.key : e.code.match(/^Numpad(\d)$/)?.[1]; // teclado numérico aunque no tenga Bloq Num
+      if (digito) tecla(digito);
+      else if (e.key === 'Backspace') setPin((p) => p.slice(0, -1));
+      else if (e.key === 'Enter' && !cambio && pin.length === 4 && !cargando) entrar(pin);
+      else return;
+      e.preventDefault();
+    }
+    window.addEventListener('keydown', alTeclear);
+    return () => window.removeEventListener('keydown', alTeclear);
+  });
 
   function tecla(digito) {
     if (cargando || pin.length >= LARGO) return;

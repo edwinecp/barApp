@@ -5,7 +5,7 @@ import { auth, dispositivoDe, SALON_HOY, tokenDispositivo, tokenSesion } from '.
 import { nocheDe, query, tx } from '../db.js';
 import { httpError } from '../errores.js';
 import { devolver, gastar, ipDe } from '../limite.js';
-import { cifrarPin } from '../pin.js';
+import { cifrarPin, huellaPin, marcaClave } from '../pin.js';
 
 const router = Router();
 const MINUTO = 60_000;
@@ -31,15 +31,21 @@ router.post('/login', async (req, res) => {
   const registrar = (usuarioId) =>
     query('INSERT INTO accesos (usuario_id, ip, navegador) VALUES ($1, $2, $3)', [usuarioId, ip, (req.get('user-agent') ?? '').slice(0, 200)]);
 
-  const { rows } = await query(`SELECT id, nombre, rol, pin_hash, pin_version, ${SALON_HOY} AS salon_id FROM usuarios WHERE activo AND rol <> 'personal' AND (pin_version = 0) = $1`, [
-    pin.length === 4,
-  ]);
-  let u;
-  for (const r of rows) {
-    if (await bcrypt.compare(pin, r.pin_hash)) {
-      u = r;
-      break;
-    }
+  // Primero por la huella (una sola comparación); si no, entre los que aún no tienen huella con esta clave
+  const huella = huellaPin(pin);
+  const buscar = async (donde, valor) => {
+    const { rows } = await query(
+      `SELECT id, nombre, rol, pin_hash, pin_version, ${SALON_HOY} AS salon_id FROM usuarios
+       WHERE activo AND rol <> 'personal' AND (pin_version = 0) = $1 AND ${donde}`,
+      [pin.length === 4, valor],
+    );
+    for (const r of rows) if (await bcrypt.compare(pin, r.pin_hash)) return r;
+    return null;
+  };
+  let u = await buscar('pin_indice = $2', huella);
+  if (!u) {
+    u = await buscar("(pin_indice IS NULL OR pin_indice NOT LIKE $2 || ':%')", marcaClave());
+    if (u) await query('UPDATE usuarios SET pin_indice = $2 WHERE id = $1', [u.id, huella]);
   }
   if (!u) {
     await registrar(null);

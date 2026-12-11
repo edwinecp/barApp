@@ -1,3 +1,4 @@
+import { createHash, createHmac } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { query } from './db.js';
 import { httpError } from './errores.js';
@@ -20,3 +21,8 @@ export async function cifrarPin(pin, exceptoId = null) {
   }
   return bcrypt.hash(texto, 10);
 }
+
+// Huella del PIN para encontrar al usuario en el login con una sola comparación lenta (bcrypt).
+// Empieza con una marca de la clave: si cambian JWT_SECRET, las huellas viejas se reconocen y se rehacen al entrar.
+export const marcaClave = () => createHash('sha256').update(String(process.env.JWT_SECRET)).digest('hex').slice(0, 8);
+export const huellaPin = (pin) => `${marcaClave()}:${createHmac('sha256', String(process.env.JWT_SECRET)).update(`pin:${pin}`).digest('hex')}`;
