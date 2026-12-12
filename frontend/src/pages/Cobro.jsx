@@ -6,6 +6,7 @@ import { dinero, METODOS, nombreMetodo } from '../formato.js';
 import { comprobante, imprimir, imprimirCuenta } from '../imprimir.js';
 import { abrirCajon } from '../cajon.js';
 import { anularItem } from '../anular.js';
+import Reabrir from '../Reabrir.jsx';
 
 export default function Cobro() {
   const { id } = useParams();
@@ -176,6 +177,7 @@ export default function Cobro() {
 
       {error && <p className="error" role="alert">{error}</p>}
       {cerrada && <p className="aviso">Esta cuenta ya está cerrada ({cuenta.estado}).</p>}
+      {cuenta.estado === 'por_cobrar' && <Reabrir cuenta={cuenta} alReabrir={() => navigate(`/cuenta/${id}`, { replace: true })} />}
 
       <section className="tarjeta">
         {items.map((i) => (

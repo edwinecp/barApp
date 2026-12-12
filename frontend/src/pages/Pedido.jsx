@@ -5,6 +5,7 @@ import { useEvento } from '../tiempoReal.js';
 import FotoProducto from '../FotoProducto.jsx';
 import { imprimirCuenta, imprimirCuentas } from '../imprimir.js';
 import { anularItem } from '../anular.js';
+import Reabrir, { quienPidio } from '../Reabrir.jsx';
 import { puede } from '../sesion.js';
 import { buscarProductos, dinero, minutosDesde, tiempo } from '../formato.js';
 
@@ -232,10 +233,11 @@ function PedidoCuenta() {
       {cerrada && (
         <p className="aviso">
           {cuenta.estado === 'por_cobrar'
-            ? 'Ya pidieron la cuenta: la mesa está bloqueada hasta que caja cobre.'
+            ? `Ya pidieron la cuenta: la mesa está bloqueada hasta que caja cobre. ${quienPidio(cuenta)}`
             : `Esta cuenta ya está cerrada (${cuenta.estado}).`}
         </p>
       )}
+      {cuenta.estado === 'por_cobrar' && <Reabrir cuenta={cuenta} alReabrir={cargarCuenta} />}
 
       {!cerrada && (
         <>

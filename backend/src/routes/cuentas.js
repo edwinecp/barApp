@@ -13,12 +13,13 @@ const cobran = auth(['admin', 'cajero']);
 // Trae una cuenta con sus ítems, pagos y total
 async function cargarCuenta(id, db = { query }) {
   const { rows } = await db.query(
-    `SELECT c.*, m.nombre AS mesa_nombre, s.nombre AS salon_nombre, u.nombre AS mesero_nombre
+    `SELECT c.*, m.nombre AS mesa_nombre, s.nombre AS salon_nombre, u.nombre AS mesero_nombre, pp.nombre AS pedida_por_nombre
      FROM cuentas c
      JOIN salones s ON s.id = c.salon_id
      LEFT JOIN cuentas pc ON pc.id = c.cuenta_padre_id
      LEFT JOIN mesas m ON m.id = COALESCE(c.mesa_id, pc.mesa_id)  -- un cliente de la mesa muestra la mesa
      LEFT JOIN usuarios u ON u.id = c.mesero_id
+     LEFT JOIN usuarios pp ON pp.id = c.pedida_por
      WHERE c.id = $1`,
     [id],
   );
@@ -232,8 +233,20 @@ router.put('/:id/nombre', atienden, async (req, res) => {
 router.post('/:id/pedir-cuenta', atienden, async (req, res) => {
   await tx(async (db) => {
     await cuentaAbierta(db, req.params.id, req.user);
-    await db.query("UPDATE cuentas SET estado = 'por_cobrar' WHERE id = $1", [req.params.id]);
+    await db.query("UPDATE cuentas SET estado = 'por_cobrar', pedida_por = $2, pedida_en = now() WHERE id = $1", [
+      req.params.id,
+      req.user.id,
+    ]);
   });
+  avisar(req, 'mesas:update');
+  res.json(await cargarCuenta(req.params.id));
+});
+
+// POST /api/cuentas/:id/reabrir → pidieron la cuenta por error: caja la deja abierta otra vez
+// (quién la pidió queda guardado hasta que la vuelvan a pedir)
+router.post('/:id/reabrir', cobran, async (req, res) => {
+  const { rowCount } = await query("UPDATE cuentas SET estado = 'abierta' WHERE id = $1 AND estado = 'por_cobrar'", [req.params.id]);
+  if (!rowCount) throw httpError(400, 'Esta cuenta no está esperando cobro');
   avisar(req, 'mesas:update');
   res.json(await cargarCuenta(req.params.id));
 });

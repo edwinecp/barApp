@@ -135,7 +135,9 @@ CREATE TABLE cuentas (
   descuento_por INT REFERENCES usuarios(id),
   descuento_monto NUMERIC(12,2),
   cuenta_padre_id INT REFERENCES cuentas(id),  -- cuenta aparte: de cuál salió (migración 011)
-  impresa_en TIMESTAMPTZ                       -- se imprimió para el mesero; NULL al pedir otra ronda (017)
+  impresa_en TIMESTAMPTZ,                      -- se imprimió para el mesero; NULL al pedir otra ronda (017)
+  pedida_por INT REFERENCES usuarios(id),      -- quién tocó Pedir cuenta (023)
+  pedida_en TIMESTAMPTZ
 );
 
 -- Una mesa solo puede tener una cuenta abierta a la vez
