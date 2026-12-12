@@ -49,9 +49,27 @@ router.get('/', auth(), async (req, res) => {
        OR (pi.estado = 'listo' AND pi.creado_en > now() - interval '6 hours')
     ORDER BY pi.creado_en, pi.id`);
 
+  // Caja también atiende la barra: ve aquí las mesas que pidieron la cuenta, sin que el mesero venga a avisar
+  const cuentas = ['admin', 'cajero'].includes(req.user.rol)
+    ? (
+        await query(`
+          SELECT c.id, COALESCE(m.nombre, pm.nombre) AS mesa, c.nombre_cliente, s.nombre AS salon,
+                 u.nombre AS mesero, c.pedida_en
+          FROM cuentas c
+          JOIN salones s ON s.id = c.salon_id
+          LEFT JOIN cuentas pc ON pc.id = c.cuenta_padre_id
+          LEFT JOIN mesas m ON m.id = c.mesa_id
+          LEFT JOIN mesas pm ON pm.id = pc.mesa_id
+          LEFT JOIN usuarios u ON u.id = c.mesero_id
+          WHERE c.estado = 'por_cobrar'
+          ORDER BY COALESCE(c.pedida_en, c.abierta_en)`)
+      ).rows
+    : [];
+
   res.json({
     pendientes: agrupar(rows.filter((r) => r.estado === 'pendiente')),
     listos: agrupar(rows.filter((r) => r.estado === 'listo')),
+    cuentas,
   });
 });
 

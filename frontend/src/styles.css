@@ -148,6 +148,9 @@ hr { border: 0; border-top: 1px solid #2e2823; margin: 6px 0; }
 .comanda ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 17px; }
 .nota-barra { font-size: 13px; color: var(--ambar); }
 .listos { margin-top: auto; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+/* Caja en la barra: mesas que pidieron la cuenta (mismo rosado de la mesa en Mesas) */
+.piden-cuenta { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 14px; border: 2px solid var(--rojo); background: var(--rojo-fondo); color: var(--rojo); border-radius: 14px; }
+.piden-cuenta .chip { min-height: 44px; background: var(--fondo); color: var(--texto); border: 1px solid var(--rojo); }
 
 @media (max-width: 380px) {
   .cuadricula { grid-template-columns: repeat(2, 1fr); }

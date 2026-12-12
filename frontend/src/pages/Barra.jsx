@@ -30,6 +30,7 @@ export default function Barra() {
     return () => clearInterval(t);
   }, [cargar]);
   useEvento('barra:update', cargar);
+  useEvento('mesas:update', cargar); // pidieron o cobraron una cuenta
 
   async function marcar(ruta, grupo) {
     try {
@@ -72,6 +73,18 @@ export default function Barra() {
       </header>
 
       {error && <p className="error" role="alert">{error}</p>}
+
+      {datos.cuentas?.length > 0 && (
+        <section className="piden-cuenta" role="status" aria-live="polite">
+          <span className="negrita">🧾 PIDEN LA CUENTA</span>
+          {datos.cuentas.map((c) => (
+            <button key={c.id} className="chip" onClick={() => navigate(`/cobro/${c.id}`)} title="Ir a cobrar">
+              <b>{[c.mesa && `Mesa ${c.mesa}`, c.nombre_cliente].filter(Boolean).join(' · ')}</b>
+              <span className="pequeno"> {c.salon} · {c.mesero}{c.pedida_en && (minutosDesde(c.pedida_en) < 1 ? " · ahora" : ` · hace ${minutosDesde(c.pedida_en)} min`)}</span>
+            </button>
+          ))}
+        </section>
+      )}
 
       {datos.pendientes.length === 0 && (
         <div className="barra-vacia">
