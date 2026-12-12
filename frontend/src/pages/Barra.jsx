@@ -41,6 +41,15 @@ export default function Barra() {
     }
   }
 
+  async function cambiarAcompanante(item, de, a) {
+    try {
+      await api.post(`/barra/items/${item.id}/acompanante`, { de, a: Number(a) });
+      cargar();
+    } catch (e) {
+      setError(mensajeError(e));
+    }
+  }
+
   function salir() {
     cerrarSesion();
     navigate('/login', { replace: true });
@@ -114,6 +123,27 @@ export default function Barra() {
                   <li key={i.id}>
                     <b>{i.cantidad}×</b> {i.producto}
                     {i.nota && <div className="nota-barra">{i.nota}</div>}
+                    {i.acompanantes.map((ac) => (
+                      <label key={ac.insumo_id} className="acompanante-barra">
+                        <span>+ {ac.cantidad} {ac.nombre}</span>
+                        <select
+                          className="campo"
+                          value=""
+                          aria-label={`Cambiar ${ac.nombre} de ${i.producto}`}
+                          onChange={(e) => cambiarAcompanante(i, ac.insumo_id, e.target.value)}
+                        >
+                          <option value="">Cambiar por…</option>
+                          {datos.opciones
+                            ?.filter((o) => o.id !== ac.insumo_id && ac.categorias?.includes(o.categoria_id))
+                            .filter((o, k, todas) => todas.findIndex((x) => x.id === o.id) === k)
+                            .map((o) => (
+                              <option key={o.id} value={o.id}>
+                                {o.nombre}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+                    ))}
                   </li>
                 ))}
               </ul>
