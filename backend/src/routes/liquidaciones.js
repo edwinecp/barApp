@@ -48,7 +48,16 @@ async function cargarNoche(noche, db = { query }) {
   const otros = (
     await db.query('SELECT * FROM liquidaciones WHERE noche = $1 AND usuario_id IS NULL AND anulada_en IS NULL ORDER BY id', [noche])
   ).rows;
-  return { noche, ...turnos, meseros, otros };
+  // Ventas de la noche (todos los turnos): lo cobrado, cuánto fue propina y por medio de pago
+  const metodos = (
+    await db.query(
+      `SELECT p.metodo, SUM(p.monto) AS monto, SUM(p.propina) AS propina, count(DISTINCT p.cuenta_id) AS cuentas
+       FROM turnos t JOIN cuentas c ON c.turno_id = t.id JOIN pagos p ON p.cuenta_id = c.id
+       WHERE ${NOCHE} = $1 GROUP BY p.metodo ORDER BY monto DESC`,
+      [noche],
+    )
+  ).rows;
+  return { noche, ...turnos, meseros, otros, metodos };
 }
 
 // Nombre escrito a mano (personas sin usuario): sin espacios de más y no vacío
@@ -139,7 +148,18 @@ async function cargarFondo(db = { query }) {
        ORDER BY f.id DESC LIMIT 30`,
     )
   ).rows;
-  return { saldo, entrado, repartos };
+  // Lo que entró al fondo cada noche (las últimas), para saber de qué noche es la plata
+  const noches = (
+    await db.query(
+      `SELECT noche, SUM(fondo) AS fondo FROM (
+         SELECT noche, fondo FROM liquidaciones WHERE anulada_en IS NULL AND fondo > 0
+         UNION ALL
+         SELECT ${nocheDe('p.creado_en')}, p.propina FROM pagos p JOIN cuentas c ON c.id = p.cuenta_id
+           JOIN salones s ON s.id = c.salon_id WHERE s.solo_caja AND p.propina > 0
+       ) x GROUP BY noche ORDER BY noche DESC LIMIT 7`,
+    )
+  ).rows;
+  return { saldo, entrado, repartos, noches };
 }
 
 // GET /api/liquidaciones/fondo → saldo del fondo y últimos repartos

@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { useEvento } from '../tiempoReal.js';
-import { puede } from '../sesion.js';
-import { dinero, fechaCorta, nocheDe, sumarDias } from '../formato.js';
+import { getUsuario, puede } from '../sesion.js';
+import { dinero, fechaCorta, nocheDe, nombreMetodo, sumarDias } from '../formato.js';
+import { cierreNoche, imprimir } from '../imprimir.js';
 
 // Nómina de la noche: meseros (% de sus ventas o fijo, más propinas), cajero (% de toda la venta o fijo),
 // auxiliares de barra y personal por día (su valor por noche)
@@ -74,6 +75,7 @@ export default function Liquidacion() {
 
       {datos?.turnos > 0 && config && (
         <>
+          <VentasNoche datos={datos} liquidados={liquidados} />
           {datos.meseros.map((m) => (
             <section key={`${datos.noche}-${m.id}`} className="tarjeta" aria-label={m.nombre}>
               <div className="fila-precio">
@@ -116,6 +118,64 @@ export default function Liquidacion() {
         </>
       )}
     </main>
+  );
+}
+
+// Ventas de la noche para el cajero (que administra el bar): cobrado, propinas, venta, nómina y neto
+function VentasNoche({ datos, liquidados }) {
+  const cobrado = datos.metodos.reduce((t, m) => t + m.monto, 0);
+  const propinas = datos.metodos.reduce((t, m) => t + m.propina, 0);
+  const ventas = cobrado - propinas;
+  const nomina = liquidados.reduce((t, l) => t + l.pago, 0); // sin propinas: esas no salen de la venta
+  const neto = ventas - nomina;
+  const resumen = {
+    noche: fechaCorta(datos.noche),
+    abierta: datos.abiertos > 0,
+    metodos: datos.metodos.map((m) => ({ nombre: nombreMetodo[m.metodo] ?? m.metodo, monto: m.monto })),
+    cobrado,
+    propinas,
+    ventas,
+    nomina,
+    neto,
+    quien: getUsuario()?.nombre,
+  };
+  return (
+    <section className="tarjeta" aria-label="Ventas de la noche">
+      <div className="fila-precio">
+        <span className="negrita grande-texto">Ventas de la noche</span>
+        <button className="enlace" onClick={() => imprimir(cierreNoche(resumen))} aria-label="Imprimir ventas de la noche en la tirilla">
+          🖨 Imprimir
+        </button>
+      </div>
+      {datos.abiertos > 0 && <p className="aviso pequeno">La caja sigue abierta: estas cifras todavía pueden cambiar.</p>}
+      {datos.metodos.map((m) => (
+        <div key={m.metodo} className="fila-precio pequeno">
+          <span className="tenue">{nombreMetodo[m.metodo] ?? m.metodo}</span>
+          <span>{dinero(m.monto)}</span>
+        </div>
+      ))}
+      <div className="fila-precio">
+        <span>Total cobrado</span>
+        <span className="negrita">{dinero(cobrado)}</span>
+      </div>
+      <div className="fila-precio">
+        <span className="tenue">Propinas <span className="pequeno">(de los meseros y el fondo)</span></span>
+        <span>−{dinero(propinas)}</span>
+      </div>
+      <div className="fila-precio">
+        <span>Venta</span>
+        <span className="negrita">{dinero(ventas)}</span>
+      </div>
+      <div className="fila-precio">
+        <span className="tenue">Nómina pagada <span className="pequeno">(sin propinas)</span></span>
+        <span>−{dinero(nomina)}</span>
+      </div>
+      <div className="fila-precio total">
+        <span>Neto de la noche</span>
+        <span className={neto < 0 ? 'rojo' : 'verde'}>{dinero(neto)}</span>
+      </div>
+      <p className="tenue pequeno">La nómina suma a quien ya está liquidado; liquida a todos para ver el neto final.</p>
+    </section>
   );
 }
 
@@ -217,6 +277,12 @@ function Fondo({ personas }) {
         <span className="negrita grande-texto">Fondo de propinas</span>
         <span className="negrita grande-texto ambar">{dinero(fondo.saldo)}</span>
       </div>
+      {fondo.noches?.length > 0 && (
+        <p className="pequeno">
+          <span className="tenue">Entró: </span>
+          {fondo.noches.map((n) => `${fechaCorta(n.noche)} ${dinero(n.fondo)}`).join(' · ')}
+        </p>
+      )}
       <p className="tenue pequeno">
         Lo que se aparta de las propinas de los meseros al liquidarlos (el % está en Ajustes) más toda la propina de mostrador, para el personal de aseo y servicios varios.
       </p>

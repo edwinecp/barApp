@@ -136,6 +136,27 @@ export function inventario({ periodo, filas, quien }) {
     <p class="centro peq">Revisó: ______________________</p>`;
 }
 
+// Ventas de la noche para el cajero: por medio de pago, propinas, venta, nómina y neto
+export function cierreNoche(r) {
+  return `
+    ${ENCABEZADO}
+    <div class="centro titulo">VENTAS DE LA NOCHE</div>
+    <div class="centro fuerte">${esc(r.noche)}</div>
+    <div class="centro peq">Impreso ${fecha()} · ${esc(r.quien ?? '')}</div>
+    ${r.abierta ? '<div class="centro fuerte">CAJA ABIERTA: cifras parciales</div>' : ''}
+    <hr>
+    ${r.metodos.map((m) => fila(esc(m.nombre), valor(m.monto))).join('')}
+    <hr>
+    ${fila('Total cobrado', valor(r.cobrado), 'fuerte')}
+    ${fila('Propinas', `-${valor(r.propinas)}`)}
+    ${fila('VENTA', valor(r.ventas), 'fuerte')}
+    ${fila('Nómina pagada', `-${valor(r.nomina)}`)}
+    <hr>
+    ${fila('NETO', valor(r.neto), 'total')}
+    <p class="centro peq">Nómina sin propinas: las propinas no salen de la venta.</p>
+    <p class="centro peq">Revisó: ______________________</p>`;
+}
+
 const ESTILO = `
   @page { size: 72mm auto; margin: 0; }
   * { box-sizing: border-box; }
