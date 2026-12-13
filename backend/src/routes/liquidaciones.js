@@ -44,7 +44,19 @@ async function cargarNoche(noche, db = { query }) {
       [noche],
     )
   ).rows;
-  return { noche, ...turnos, meseros };
+  // Pagos a quien no tiene usuario en la app (aseo, portería, DJ…): nombre y valor que anota el cajero
+  const otros = (
+    await db.query('SELECT * FROM liquidaciones WHERE noche = $1 AND usuario_id IS NULL AND anulada_en IS NULL ORDER BY id', [noche])
+  ).rows;
+  return { noche, ...turnos, meseros, otros };
+}
+
+// Nombre escrito a mano (personas sin usuario): sin espacios de más y no vacío
+function leerNombre(nombre) {
+  const n = String(nombre ?? '').trim().replace(/\s+/g, ' ');
+  if (!n) throw httpError(400, 'Escribe el nombre');
+  if (n.length > 60) throw httpError(400, 'El nombre es muy largo');
+  return n;
 }
 
 // GET /api/liquidaciones?noche=YYYY-MM-DD  (sin noche: la última en que se abrió la caja)
@@ -78,6 +90,25 @@ router.post('/', liquidan, async (req, res) => {
   res.status(201).json(await cargarNoche(noche));
 });
 
+// POST /api/liquidaciones/otro  { noche, nombre, valor } → pago de la noche a alguien sin usuario en la app
+router.post('/otro', liquidan, async (req, res) => {
+  const noche = validarNoche(req.body?.noche);
+  const nombre = leerNombre(req.body?.nombre);
+  const valor = validarPago('fijo', req.body?.valor);
+  if (!(valor > 0)) throw httpError(400, 'Escribe cuánto se le paga');
+  await tx(async (db) => {
+    const n = await cargarNoche(noche, db);
+    if (!n.turnos) throw httpError(400, 'Esa noche no se abrió la caja');
+    if (n.abiertos) throw httpError(400, 'Cierra la caja antes de liquidar: todavía pueden entrar ventas');
+    await db.query(
+      `INSERT INTO liquidaciones (noche, nombre, tipo, valor, ventas, propinas, fondo, pago, creado_por)
+       VALUES ($1, $2, 'fijo', $3, 0, 0, 0, $3, $4)`,
+      [noche, nombre, valor, req.user.id],
+    );
+  });
+  res.status(201).json(await cargarNoche(noche));
+});
+
 // POST /api/liquidaciones/:id/anular  { motivo } → se puede volver a liquidar
 router.post('/:id/anular', liquidan, async (req, res) => {
   const motivo = req.body?.motivo?.trim();
@@ -103,8 +134,8 @@ async function cargarFondo(db = { query }) {
   const entrado = (await db.query(`SELECT ${ENTRADO} AS total`)).rows[0].total;
   const repartos = (
     await db.query(
-      `SELECT f.id, f.monto, f.nota, f.creado_en, f.anulado_en, f.anulado_motivo, u.nombre, u.cargo, u.rol
-       FROM fondo_repartos f JOIN usuarios u ON u.id = f.usuario_id
+      `SELECT f.id, f.monto, f.nota, f.creado_en, f.anulado_en, f.anulado_motivo, COALESCE(u.nombre, f.nombre) AS nombre, u.cargo, u.rol
+       FROM fondo_repartos f LEFT JOIN usuarios u ON u.id = f.usuario_id
        ORDER BY f.id DESC LIMIT 30`,
     )
   ).rows;
@@ -132,6 +163,27 @@ router.post('/fondo', liquidan, async (req, res) => {
       req.body?.nota?.trim() || null,
       req.user.id,
     ]);
+  });
+  res.status(201).json(await cargarFondo());
+});
+
+// POST /api/liquidaciones/fondo/repartir  { nombres: ['Ana', 'Luis'], monto } → el monto en partes iguales
+// (en pesos enteros; los pesos que no alcanzan a repartirse quedan en el fondo)
+router.post('/fondo/repartir', liquidan, async (req, res) => {
+  const nombres = Array.isArray(req.body?.nombres) ? req.body.nombres.map(leerNombre) : [];
+  if (!nombres.length) throw httpError(400, 'Escribe a quiénes se les reparte');
+  if (nombres.length > 30) throw httpError(400, 'Son demasiadas personas');
+  const monto = Math.round(Number(req.body?.monto ?? NaN));
+  const cada = Math.floor(monto / nombres.length);
+  if (!(cada > 0)) throw httpError(400, 'Escribe cuánto se reparte');
+  await tx(async (db) => {
+    await db.query('LOCK TABLE fondo_repartos IN EXCLUSIVE MODE');
+    const { saldo } = (await db.query(SALDO)).rows[0];
+    if (cada * nombres.length > saldo) throw httpError(400, `En el fondo solo hay ${Math.round(saldo)}`);
+    const nota = `Partes iguales entre ${nombres.length}`;
+    for (const nombre of nombres) {
+      await db.query('INSERT INTO fondo_repartos (nombre, monto, nota, creado_por) VALUES ($1, $2, $3, $4)', [nombre, cada, nota, req.user.id]);
+    }
   });
   res.status(201).json(await cargarFondo());
 });

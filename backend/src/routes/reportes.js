@@ -89,10 +89,14 @@ const CONSULTAS = {
 
   // Nómina del período: lo liquidado a cada persona (pago + propinas), sin las liquidaciones anuladas
   nomina: `
-    SELECT u.id, u.nombre, u.rol, u.cargo, count(*) AS noches, SUM(l.pago) AS pago, SUM(l.propinas) AS propinas, SUM(l.total) AS total
-    FROM liquidaciones l JOIN usuarios u ON u.id = l.usuario_id
-    WHERE l.noche BETWEEN $1::date AND $2::date AND l.anulada_en IS NULL
-    GROUP BY u.id ORDER BY total DESC`,
+    -- Quien no tiene usuario (aseo, DJ…) se agrupa por el nombre que anotó el cajero
+    SELECT l.clave AS id, COALESCE(u.nombre, min(l.nombre)) AS nombre, COALESCE(u.rol, 'personal') AS rol,
+           COALESCE(u.cargo, 'Sin usuario') AS cargo,
+           count(*) AS noches, SUM(l.pago) AS pago, SUM(l.propinas) AS propinas, SUM(l.total) AS total
+    FROM (SELECT *, COALESCE(usuario_id::text, 'sin-' || lower(nombre)) AS clave FROM liquidaciones
+          WHERE noche BETWEEN $1::date AND $2::date AND anulada_en IS NULL) l
+    LEFT JOIN usuarios u ON u.id = l.usuario_id
+    GROUP BY l.clave, u.id ORDER BY total DESC`,
 
   // Todo lo que se dejó de cobrar a propósito: descuentos de cuenta, cortesías y promos (precio especial o 2x1)
   descuentos: `

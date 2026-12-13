@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
-import { puede } from '../sesion.js';
+import { getUsuario, puede } from '../sesion.js';
+import { imprimir, inventario } from '../imprimir.js';
 import { dinero, existencias, fechaCorta, nocheDe, nombreMetodo, paginar, sumarDias } from '../formato.js';
 import Paginador from '../Paginador.jsx';
 
@@ -87,7 +88,13 @@ export default function Reportes() {
       {error && <p className="error" role="alert">{error}</p>}
       {datos && !datos.turnos.length && <p className="aviso">No hay turnos en este período.</p>}
       {datos && datos.turnos.length > 0 && <Contenido d={datos} sufijo={sufijo} />}
-      {datos && <MovimientoInventario d={datos} sufijo={sufijo} />}
+      {datos && (
+        <MovimientoInventario
+          d={datos}
+          sufijo={sufijo}
+          periodo={desde === hasta ? `Noche del ${fechaCorta(desde)}` : `${fechaCorta(desde)} – ${fechaCorta(hasta)}`}
+        />
+      )}
     </main>
   );
 }
@@ -366,7 +373,7 @@ function Indicador({ titulo, valor, detalle, alerta }) {
 
 // Como el cuaderno del bar: por producto, cuánto había, entró, se vendió y quedó (aunque no haya habido turnos).
 // Tabla compacta y paginada: por defecto solo lo que se movió en el período, para no tapar los demás reportes.
-function MovimientoInventario({ d, sufijo }) {
+function MovimientoInventario({ d, sufijo, periodo }) {
   const [ver, setVer] = useState('movidos');
   const [pagina, setPagina] = useState(0);
   const conStock = d.movimiento.filter((i) => i.inicial || i.entradas || i.vendido || i.mermas || i.ajustes || i.final);
@@ -384,6 +391,26 @@ function MovimientoInventario({ d, sufijo }) {
         ['Vendido', (i) => cant(i, i.vendido)], ['Mermas', (i) => cant(i, i.mermas)], ['Ajustes', (i) => cant(i, i.ajustes)],
         ['Final', (i) => cant(i, i.final)], ['Unidad', (i) => (i.contenido ? 'botellas' : i.unidad)],
       ])}
+      imprimir={
+        lista.length
+          ? () =>
+              imprimir(
+                inventario({
+                  periodo,
+                  quien: getUsuario()?.nombre,
+                  filas: lista.map((i) => ({
+                    nombre: i.nombre,
+                    botellas: !!i.contenido,
+                    inicial: cant(i, i.inicial),
+                    entradas: cant(i, i.entradas),
+                    vendido: cant(i, i.vendido),
+                    ajustes: cant(i, i.ajustes - i.mermas),
+                    final: cant(i, i.final),
+                  })),
+                }),
+              )
+          : null
+      }
       extra={
         <div className="pestanas">
           {[['movidos', `Con movimiento (${movidos.length})`], ['todos', `Todo (${conStock.length})`]].map(([v, t]) => (
@@ -425,11 +452,16 @@ function MovimientoInventario({ d, sufijo }) {
   );
 }
 
-function Seccion({ titulo, csv, extra, children }) {
+function Seccion({ titulo, csv, imprimir, extra, children }) {
   return (
     <section className="tarjeta" aria-label={titulo}>
       <div className="fila-precio">
-        <h2 className="seccion-titulo">{titulo}</h2>
+        <h2 className="seccion-titulo crece">{titulo}</h2>
+        {imprimir && (
+          <button className="enlace" onClick={imprimir} aria-label={`Imprimir ${titulo} en la tirilla`}>
+            🖨 Imprimir
+          </button>
+        )}
         {csv && (
           <button className="enlace" onClick={csv} aria-label={`Descargar ${titulo} en CSV`}>
             CSV

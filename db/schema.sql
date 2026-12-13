@@ -253,7 +253,8 @@ INSERT INTO configuracion DEFAULT VALUES;
 CREATE TABLE liquidaciones (
   id SERIAL PRIMARY KEY,
   noche DATE NOT NULL,
-  usuario_id INT NOT NULL REFERENCES usuarios(id),
+  usuario_id INT REFERENCES usuarios(id),
+  nombre TEXT,                                      -- quien no tiene usuario en la app (aseo, DJ…) (024)
   tipo TEXT NOT NULL CHECK (tipo IN ('porcentaje', 'fijo')),
   valor NUMERIC(12,2) NOT NULL CHECK (valor >= 0),  -- el % o los pesos
   ventas NUMERIC(12,2) NOT NULL,                    -- congeladas al liquidar
@@ -265,21 +266,24 @@ CREATE TABLE liquidaciones (
   creado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
   anulada_por INT REFERENCES usuarios(id),
   anulada_en TIMESTAMPTZ,
-  anulada_motivo TEXT
+  anulada_motivo TEXT,
+  CONSTRAINT liquidaciones_quien CHECK (usuario_id IS NOT NULL OR nombre IS NOT NULL)
 );
 CREATE UNIQUE INDEX liquidaciones_una_por_noche ON liquidaciones (noche, usuario_id) WHERE anulada_en IS NULL;
 
 -- Repartos del fondo de propinas al personal. Se anulan, no se borran (migración 018)
 CREATE TABLE fondo_repartos (
   id SERIAL PRIMARY KEY,
-  usuario_id INT NOT NULL REFERENCES usuarios(id),
+  usuario_id INT REFERENCES usuarios(id),
+  nombre TEXT,                     -- quien no tiene usuario en la app (024)
   monto NUMERIC(12,2) NOT NULL CHECK (monto > 0),
   nota TEXT,
   creado_por INT REFERENCES usuarios(id),
   creado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
   anulado_por INT REFERENCES usuarios(id),
   anulado_en TIMESTAMPTZ,
-  anulado_motivo TEXT
+  anulado_motivo TEXT,
+  CONSTRAINT fondo_repartos_quien CHECK (usuario_id IS NOT NULL OR nombre IS NOT NULL)
 );
 
 -- Salón donde trabaja el mesero esta vez; lo elige al entrar (migración 019)

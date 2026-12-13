@@ -110,6 +110,32 @@ export function comanda(grupo) {
     <hr>`;
 }
 
+// Movimiento de inventario en la tirilla: por producto lo que había, entró, se vendió, ajustes y lo que quedó.
+// filas: [{ nombre, botellas, inicial, entradas, vendido, ajustes, final }] ya en botellas o unidades
+export function inventario({ periodo, filas, quien }) {
+  const n = (x) => (x ? Number(x).toLocaleString('es-CO', { maximumFractionDigits: 2 }) : '·');
+  const lineas = filas
+    .map(
+      (i) => `<div class="inv-prod">${esc(i.nombre)}${i.botellas ? ' <span class="peq">(bot.)</span>' : ''}</div>
+      <div class="inv"><span>${n(i.inicial)}</span><span>${n(i.entradas)}</span><span class="fuerte">${n(i.vendido)}</span><span>${i.ajustes > 0 ? '+' : ''}${n(i.ajustes)}</span><span class="fuerte">${n(i.final)}</span></div>`,
+    )
+    .join('');
+  const botellas = filas.reduce((t, i) => t + (i.botellas ? i.vendido : 0), 0);
+  return `
+    ${ENCABEZADO}
+    <div class="centro titulo">MOVIMIENTO DE INVENTARIO</div>
+    <div class="centro fuerte">${esc(periodo)}</div>
+    <div class="centro peq">Impreso ${fecha()} · ${esc(quien ?? '')}</div>
+    <hr>
+    <div class="inv inv-cab"><span>Inicial</span><span>Entró</span><span>Vend.</span><span>Ajuste</span><span>Final</span></div>
+    ${lineas}
+    <hr>
+    ${fila('Productos', filas.length)}
+    ${botellas ? fila('Botellas vendidas', n(Math.round(botellas * 100) / 100)) : ''}
+    <p class="centro peq">Bot. = botellas (0,5 = media botella abierta)</p>
+    <p class="centro peq">Revisó: ______________________</p>`;
+}
+
 const ESTILO = `
   @page { size: 72mm auto; margin: 0; }
   * { box-sizing: border-box; }
@@ -138,6 +164,10 @@ const ESTILO = `
   hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
   p { margin: 8px 0 0; }
   .corte { break-after: page; }
+  /* Inventario: nombre del producto y debajo sus 5 cifras en columnas */
+  .inv-prod { font-weight: 700; margin-top: 5px; border-top: 1px dotted #000; padding-top: 3px; }
+  .inv { display: grid; grid-template-columns: repeat(5, 1fr); text-align: right; }
+  .inv-cab { font-size: 11px; font-weight: 700; border-bottom: 1px solid #000; padding-bottom: 2px; }
   .regla { border: 2px solid #000; padding: 6px 0; text-align: center; font-weight: 700; }`;
 
 // Imprime la cuenta y la marca como impresa (la mesa se ve en verde)

@@ -34,8 +34,10 @@ export default function Liquidacion() {
     try {
       setDatos((await llamada()).data);
       setError('');
+      return true;
     } catch (e) {
       setError(mensajeError(e));
+      return false;
     }
   }
 
@@ -45,7 +47,7 @@ export default function Liquidacion() {
   }
 
   const hoy = nocheDe(Date.now());
-  const liquidados = datos?.meseros.filter((m) => m.liquidacion) ?? [];
+  const liquidados = [...(datos?.meseros.filter((m) => m.liquidacion).map((m) => m.liquidacion) ?? []), ...(datos?.otros ?? [])];
 
   return (
     <main className="pantalla">
@@ -93,12 +95,21 @@ export default function Liquidacion() {
               )}
             </section>
           ))}
+          <Otros
+            otros={datos.otros}
+            cerrada={!datos.abiertos}
+            onPagar={(nombre, valor) => hacer(() => api.post('/liquidaciones/otro', { noche: datos.noche, nombre, valor }))}
+            onAnular={(o) => {
+              const motivo = window.prompt(`¿Por qué se anula el pago a ${o.nombre}?`);
+              if (motivo?.trim()) hacer(() => api.post(`/liquidaciones/${o.id}/anular`, { motivo }));
+            }}
+          />
           <Fondo personas={datos.meseros} />
           {liquidados.length > 0 && (
             <section className="tarjeta">
               <div className="fila-precio total">
                 <span>Total liquidado</span>
-                <span>{dinero(liquidados.reduce((s, m) => s + m.liquidacion.total, 0))}</span>
+                <span>{dinero(liquidados.reduce((s, l) => s + l.total, 0))}</span>
               </div>
             </section>
           )}
@@ -108,10 +119,51 @@ export default function Liquidacion() {
   );
 }
 
+// Pagos de la noche a quien no tiene usuario en la app (aseo, portería, DJ…): nombre y valor
+function Otros({ otros, cerrada, onPagar, onAnular }) {
+  const [nombre, setNombre] = useState('');
+  const [valor, setValor] = useState('');
+  async function pagar(e) {
+    e.preventDefault();
+    if (await onPagar(nombre.trim(), valor)) {
+      setNombre('');
+      setValor('');
+    }
+  }
+  return (
+    <section className="tarjeta" aria-label="Otros pagos de la noche">
+      <span className="negrita grande-texto">Otros pagos de la noche</span>
+      <p className="tenue pequeno">Para quien trabajó esta noche y no tiene usuario en la app: aseo, portería, DJ…</p>
+      {otros.map((o) => (
+        <div key={o.id} className="fila-precio">
+          <span>
+            {o.nombre}{' '}
+            <button type="button" className="enlace" onClick={() => onAnular(o)}>Anular</button>
+          </span>
+          <span>{dinero(o.total)}</span>
+        </div>
+      ))}
+      <form className="formulario" onSubmit={pagar}>
+        <div className="fila">
+          <label className="oculto" htmlFor="otro-nombre">Nombre</label>
+          <input id="otro-nombre" className="campo" placeholder="Nombre (ej. Juan · DJ)" maxLength={60} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+          <label className="oculto" htmlFor="otro-valor">Valor</label>
+          <input id="otro-valor" className="campo" type="number" min="1" inputMode="numeric" placeholder="$" value={valor} onChange={(e) => setValor(e.target.value)} />
+        </div>
+        <button className="boton borde" disabled={!cerrada || !nombre.trim() || !(Number(valor) > 0)}>
+          Pagar{nombre.trim() ? ` a ${nombre.trim()}` : ''}
+        </button>
+      </form>
+    </section>
+  );
+}
+
 // Fondo de propinas del personal: se llena al liquidar a los meseros y se reparte cuando se decida
 function Fondo({ personas }) {
   const [fondo, setFondo] = useState(null);
   const [f, setF] = useState({ usuario_id: '', monto: '', nota: '' });
+  const [nombres, setNombres] = useState(['']);
+  const [montoIguales, setMontoIguales] = useState(''); // vacío = todo el saldo
   const [error, setError] = useState('');
 
   const cargar = useCallback(async () => {
@@ -141,6 +193,18 @@ function Fondo({ personas }) {
     if (await hacer(() => api.post('/liquidaciones/fondo', f))) setF({ usuario_id: '', monto: '', nota: '' });
   }
 
+  async function repartirIguales(e) {
+    e.preventDefault();
+    const quienes = nombres.map((n) => n.trim()).filter(Boolean);
+    const total = montoIguales === '' ? fondo.saldo : Number(montoIguales);
+    const cada = Math.floor(total / quienes.length);
+    if (!window.confirm(`¿Repartir ${dinero(cada * quienes.length)}: ${dinero(cada)} para cada uno de ${quienes.join(', ')}?`)) return;
+    if (await hacer(() => api.post('/liquidaciones/fondo/repartir', { nombres: quienes, monto: total }))) {
+      setNombres(['']);
+      setMontoIguales('');
+    }
+  }
+
   function anular(r) {
     const motivo = window.prompt(`¿Por qué se anula lo entregado a ${r.nombre}?`);
     if (motivo?.trim()) hacer(() => api.post(`/liquidaciones/fondo/${r.id}/anular`, { motivo }));
@@ -156,7 +220,49 @@ function Fondo({ personas }) {
       <p className="tenue pequeno">
         Lo que se aparta de las propinas de los meseros al liquidarlos (el % está en Ajustes) más toda la propina de mostrador, para el personal de aseo y servicios varios.
       </p>
+      <form className="formulario" onSubmit={repartirIguales} aria-label="Repartir en partes iguales">
+        <span className="negrita">Repartir en partes iguales</span>
+        {nombres.map((n, k) => (
+          <div key={k} className="fila">
+            <label className="oculto" htmlFor={`igual-${k}`}>Persona {k + 1}</label>
+            <input
+              id={`igual-${k}`}
+              className="campo"
+              placeholder={`Persona ${k + 1} (ej. Rosa · aseo)`}
+              maxLength={60}
+              value={n}
+              onChange={(e) => setNombres(nombres.map((x, j) => (j === k ? e.target.value : x)))}
+            />
+            {nombres.length > 1 && (
+              <button type="button" className="redondo" aria-label={`Quitar persona ${k + 1}`} onClick={() => setNombres(nombres.filter((_, j) => j !== k))}>
+                ×
+              </button>
+            )}
+          </div>
+        ))}
+        <button type="button" className="enlace izquierda" onClick={() => setNombres([...nombres, ''])}>
+          + Agregar persona
+        </button>
+        <label className="tenue pequeno" htmlFor="igual-monto">Cuánto se reparte (vacío = todo el fondo)</label>
+        <input id="igual-monto" className="campo" type="number" min="1" inputMode="numeric" placeholder={dinero(fondo.saldo)} value={montoIguales} onChange={(e) => setMontoIguales(e.target.value)} />
+        {(() => {
+          const n = nombres.filter((x) => x.trim()).length;
+          const total = montoIguales === '' ? fondo.saldo : Number(montoIguales) || 0;
+          return (
+            <>
+              {n > 0 && total > 0 && (
+                <p className="fila-precio">
+                  <span>A cada uno ({n})</span>
+                  <span className="negrita ambar">{dinero(Math.floor(total / n))}</span>
+                </p>
+              )}
+              <button className="boton principal" disabled={!n || !(Math.floor(total / n) > 0)}>Repartir</button>
+            </>
+          );
+        })()}
+      </form>
       <form className="formulario" onSubmit={repartir}>
+        <span className="negrita">Entregar a alguien con usuario</span>
         <label className="oculto" htmlFor="fondo-persona">A quién</label>
         <select id="fondo-persona" className="campo" value={f.usuario_id} onChange={(e) => setF({ ...f, usuario_id: e.target.value })}>
           <option value="">¿A quién se le da?</option>

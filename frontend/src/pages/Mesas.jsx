@@ -206,6 +206,11 @@ export default function Mesas() {
                 Liquidar
               </button>
             )}
+            {puede('cajero') && (
+              <button className="enlace ambar" onClick={() => navigate('/admin/reportes')}>
+                Reportes
+              </button>
+            )}
             {puede('mesero') && (
               <button className="enlace ambar" onClick={() => navigate('/mis-propinas')}>
                 Mis propinas
