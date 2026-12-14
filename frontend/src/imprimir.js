@@ -157,6 +157,77 @@ export function cierreNoche(r) {
     <p class="centro peq">Revisó: ______________________</p>`;
 }
 
+// Neto por noche de un período, con el desglose de cada noche y el total
+export function netoPeriodo({ periodo, noches, quien }) {
+  const suma = (k) => noches.reduce((s, n) => s + n[k], 0);
+  const bloque = (n) => `
+    <div class="inv-prod">${esc(n.titulo)}</div>
+    ${fila('Cobrado', valor(n.cobrado))}
+    ${fila('Propinas', `-${valor(n.propinas)}`)}
+    ${fila('Venta', valor(n.ventas))}
+    ${fila('Nómina', `-${valor(n.nomina)}`)}
+    ${fila('Neto', valor(n.neto), 'fuerte')}`;
+  return `
+    ${ENCABEZADO}
+    <div class="centro titulo">NETO POR NOCHE</div>
+    <div class="centro fuerte">${esc(periodo)}</div>
+    <div class="centro peq">Impreso ${fecha()} · ${esc(quien ?? '')}</div>
+    <hr>
+    ${noches.map(bloque).join('')}
+    <hr>
+    <div class="centro fuerte">TOTAL (${noches.length} ${noches.length === 1 ? 'noche' : 'noches'})</div>
+    ${fila('Cobrado', valor(suma('cobrado')))}
+    ${fila('Propinas', `-${valor(suma('propinas'))}`)}
+    ${fila('Venta', valor(suma('ventas')), 'fuerte')}
+    ${fila('Nómina', `-${valor(suma('nomina'))}`)}
+    ${fila('NETO', valor(suma('neto')), 'total')}
+    ${noches.length > 1 ? fila('Promedio por noche', valor(Math.round(suma('neto') / noches.length))) : ''}
+    <p class="centro peq">Neto = venta (sin propinas) − nómina pagada</p>
+    <p class="centro peq">Revisó: ______________________</p>`;
+}
+
+const FIRMA = `
+    <p>Recibí conforme:</p>
+    <p>_____________________________</p>
+    <p>C.C. _________________________</p>`;
+
+// Comprobante de pago de nómina de una persona (para que firme al recibir)
+export function comprobanteNomina({ noche, nombre, cargo, detalle, pago, propinas, fondo, total, quien }) {
+  return `
+    ${ENCABEZADO}
+    <div class="centro titulo">PAGO DE NÓMINA</div>
+    <div class="centro fuerte">Noche del ${esc(noche)}</div>
+    <hr>
+    <div class="grande">${esc(nombre)}</div>
+    ${cargo ? `<div>${esc(cargo)}</div>` : ''}
+    <hr>
+    ${fila(esc(detalle), valor(pago))}
+    ${propinas ? fila('Propinas (su parte)', valor(propinas)) : ''}
+    ${fondo ? `<div class="peq">${fila('Al fondo del personal', valor(fondo))}</div>` : ''}
+    ${fila('TOTAL PAGADO', valor(total), 'total')}
+    <div class="peq">Imprimió: ${esc(quien ?? '')} · ${fecha()}</div>
+    ${FIRMA}`;
+}
+
+// Comprobante de lo entregado del fondo de propinas del personal (el 15 %)
+export function comprobanteFondo({ nombre, monto, nota, creado_en, quien }) {
+  return `
+    ${ENCABEZADO}
+    <div class="centro titulo">FONDO DE PROPINAS</div>
+    <div class="centro peq">Propinas del personal</div>
+    <hr>
+    <div class="grande">${esc(nombre)}</div>
+    ${nota ? `<div>${esc(nota)}</div>` : ''}
+    <hr>
+    ${fila('RECIBE', valor(monto), 'total')}
+    <div class="peq">Entregado: ${fecha(new Date(creado_en))}</div>
+    <div class="peq">Imprimió: ${esc(quien ?? '')}</div>
+    ${FIRMA}`;
+}
+
+// Varios tickets en una sola impresión, con corte entre cada uno
+export const juntos = (tickets) => tickets.join('<div class="corte"></div>');
+
 const ESTILO = `
   @page { size: 72mm auto; margin: 0; }
   * { box-sizing: border-box; }

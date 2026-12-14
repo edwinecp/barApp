@@ -18,6 +18,20 @@ const BASE = `
   )`;
 
 const CONSULTAS = {
+  // Ganancia por noche (de todos los turnos, también para el cajero: es quien administra): lo cobrado, las propinas
+  // (no son del bar), la venta, la nómina pagada sin propinas y el neto = venta − nómina
+  neto: `
+    SELECT noche, SUM(cobrado) AS cobrado, SUM(propinas) AS propinas, SUM(cobrado - propinas) AS ventas,
+           SUM(nomina) AS nomina, SUM(cobrado - propinas - nomina) AS neto
+    FROM (
+      SELECT ${NOCHE} AS noche, p.monto AS cobrado, p.propina AS propinas, 0 AS nomina
+      FROM turnos t JOIN cuentas c ON c.turno_id = t.id JOIN pagos p ON p.cuenta_id = c.id
+      WHERE ${NOCHE} BETWEEN $1::date AND $2::date
+      UNION ALL
+      SELECT noche, 0, 0, pago FROM liquidaciones WHERE anulada_en IS NULL AND noche BETWEEN $1::date AND $2::date
+    ) x
+    GROUP BY noche ORDER BY noche`,
+
   turnos: `
     SELECT t.id, t.noche, t.abierto_en, t.cerrado_en, u.nombre AS cajero, t.base_inicial,
       -- ventas netas: lo consumido menos los descuentos de cuenta (coincide con lo cobrado sin propinas)

@@ -4,7 +4,7 @@ import api, { mensajeError } from '../api.js';
 import { useEvento } from '../tiempoReal.js';
 import { getUsuario, puede } from '../sesion.js';
 import { dinero, fechaCorta, nocheDe, nombreMetodo, sumarDias } from '../formato.js';
-import { cierreNoche, imprimir } from '../imprimir.js';
+import { cierreNoche, comprobanteFondo, comprobanteNomina, imprimir, juntos } from '../imprimir.js';
 
 // Nómina de la noche: meseros (% de sus ventas o fijo, más propinas), cajero (% de toda la venta o fijo),
 // auxiliares de barra y personal por día (su valor por noche)
@@ -86,7 +86,7 @@ export default function Liquidacion() {
                 {m.liquidacion && <span className="verde negrita">✓ Liquidado</span>}
               </div>
               {m.liquidacion ? (
-                <Liquidado mesero={m} onAnular={() => anular(m)} />
+                <Liquidado mesero={m} noche={datos.noche} onAnular={() => anular(m)} />
               ) : (
                 <PorLiquidar
                   mesero={m}
@@ -98,6 +98,7 @@ export default function Liquidacion() {
             </section>
           ))}
           <Otros
+            noche={datos.noche}
             otros={datos.otros}
             cerrada={!datos.abiertos}
             onPagar={(nombre, valor) => hacer(() => api.post('/liquidaciones/otro', { noche: datos.noche, nombre, valor }))}
@@ -180,7 +181,7 @@ function VentasNoche({ datos, liquidados }) {
 }
 
 // Pagos de la noche a quien no tiene usuario en la app (aseo, portería, DJ…): nombre y valor
-function Otros({ otros, cerrada, onPagar, onAnular }) {
+function Otros({ noche, otros, cerrada, onPagar, onAnular }) {
   const [nombre, setNombre] = useState('');
   const [valor, setValor] = useState('');
   async function pagar(e) {
@@ -198,7 +199,17 @@ function Otros({ otros, cerrada, onPagar, onAnular }) {
         <div key={o.id} className="fila-precio">
           <span>
             {o.nombre}{' '}
-            <button type="button" className="enlace" onClick={() => onAnular(o)}>Anular</button>
+            <button type="button" className="enlace" onClick={() => onAnular(o)}>Anular</button>{' '}
+            <button
+              type="button"
+              className="enlace"
+              aria-label={`Imprimir comprobante de ${o.nombre}`}
+              onClick={() =>
+                imprimir(comprobanteNomina({ noche: fechaCorta(noche), nombre: o.nombre, detalle: 'Pago de la noche', pago: o.pago, total: o.total, quien: getUsuario()?.nombre }))
+              }
+            >
+              🖨
+            </button>
           </span>
           <span>{dinero(o.total)}</span>
         </div>
@@ -259,9 +270,18 @@ function Fondo({ personas }) {
     const total = montoIguales === '' ? fondo.saldo : Number(montoIguales);
     const cada = Math.floor(total / quienes.length);
     if (!window.confirm(`¿Repartir ${dinero(cada * quienes.length)}: ${dinero(cada)} para cada uno de ${quienes.join(', ')}?`)) return;
-    if (await hacer(() => api.post('/liquidaciones/fondo/repartir', { nombres: quienes, monto: total }))) {
+    try {
+      const { data } = await api.post('/liquidaciones/fondo/repartir', { nombres: quienes, monto: total });
+      setFondo(data);
+      setError('');
       setNombres(['']);
       setMontoIguales('');
+      // Los repartos nuevos son los primeros de la lista (vienen del más reciente al más viejo)
+      if (window.confirm('¿Imprimir los comprobantes para que firmen?')) {
+        imprimir(juntos(data.repartos.slice(0, quienes.length).reverse().map((r) => comprobanteFondo({ ...r, quien: getUsuario()?.nombre }))));
+      }
+    } catch (err) {
+      setError(mensajeError(err));
     }
   }
 
@@ -353,7 +373,17 @@ function Fondo({ personas }) {
             {new Date(r.creado_en).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', timeZone: 'America/Bogota' })} · {r.nombre}
             {r.nota && <span className="tenue"> · {r.nota}</span>}
             {!r.anulado_en && (
-              <button type="button" className="enlace" onClick={() => anular(r)}> Anular</button>
+              <>
+                <button type="button" className="enlace" onClick={() => anular(r)}> Anular</button>{' '}
+                <button
+                  type="button"
+                  className="enlace"
+                  aria-label={`Imprimir comprobante de ${r.nombre}`}
+                  onClick={() => imprimir(comprobanteFondo({ ...r, quien: getUsuario()?.nombre }))}
+                >
+                  🖨
+                </button>
+              </>
             )}
           </span>
           <span>{dinero(r.monto)}</span>
@@ -433,15 +463,32 @@ function PorLiquidar({ mesero, config, cerrada, onLiquidar }) {
   );
 }
 
-function Liquidado({ mesero, onAnular }) {
+function Liquidado({ mesero, noche, onAnular }) {
   const l = mesero.liquidacion;
+  const ticket = () =>
+    imprimir(
+      comprobanteNomina({
+        noche: fechaCorta(noche),
+        nombre: mesero.nombre,
+        cargo: (mesero.rol === 'personal' && mesero.cargo) || ROL[mesero.rol],
+        detalle: textoPago(l.tipo, l.valor, l.ventas),
+        pago: l.pago,
+        propinas: l.propinas,
+        fondo: l.fondo,
+        total: l.total,
+        quien: getUsuario()?.nombre,
+      }),
+    );
   return (
     <>
       <Desglose {...l} />
       {(l.ventas !== mesero.ventas || l.propinas + l.fondo !== mesero.propinas) && (
         <p className="aviso pequeno">Hubo cobros después de liquidar. Anúlala y vuelve a liquidar para incluirlos.</p>
       )}
-      <button className="enlace izquierda" onClick={onAnular}>Anular liquidación</button>
+      <div className="fila-precio">
+        <button className="enlace izquierda" onClick={onAnular}>Anular liquidación</button>
+        <button className="enlace" onClick={ticket} aria-label={`Imprimir comprobante de ${mesero.nombre}`}>🖨 Imprimir comprobante</button>
+      </div>
     </>
   );
 }

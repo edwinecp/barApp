@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { getUsuario, puede } from '../sesion.js';
-import { imprimir, inventario } from '../imprimir.js';
+import { imprimir, inventario, netoPeriodo } from '../imprimir.js';
 import { dinero, existencias, fechaCorta, nocheDe, nombreMetodo, paginar, sumarDias } from '../formato.js';
 import Paginador from '../Paginador.jsx';
 
@@ -86,6 +86,13 @@ export default function Reportes() {
       )}
 
       {error && <p className="error" role="alert">{error}</p>}
+      {datos?.neto.length > 0 && (
+        <GananciaNoches
+          noches={datos.neto}
+          sufijo={sufijo}
+          periodo={desde === hasta ? `Noche del ${fechaCorta(desde)}` : `${fechaCorta(desde)} – ${fechaCorta(hasta)}`}
+        />
+      )}
       {datos && !datos.turnos.length && <p className="aviso">No hay turnos en este período.</p>}
       {datos && datos.turnos.length > 0 && <Contenido d={datos} sufijo={sufijo} />}
       {datos && (
@@ -96,6 +103,53 @@ export default function Reportes() {
         />
       )}
     </main>
+  );
+}
+
+// Ganancia por noche: venta (sin propinas) − nómina pagada = neto recibido. La barra es la venta de la noche,
+// partida en lo que quedó (neto, ámbar) y lo que se fue en nómina (gris)
+function GananciaNoches({ noches, sufijo, periodo }) {
+  const suma = (k) => noches.reduce((t, n) => t + n[k], 0);
+  const neto = suma('neto');
+  const max = Math.max(...noches.map((n) => n.ventas), 1);
+  const titulo = (n) => fechaCorta(n.noche);
+  return (
+    <Seccion
+      titulo="Ganancia por noche"
+      csv={() => descargarCSV(`ganancia_${sufijo}`, noches, [
+        ['Noche', (n) => n.noche], ['Cobrado', (n) => n.cobrado], ['Propinas', (n) => n.propinas],
+        ['Venta', (n) => n.ventas], ['Nómina', (n) => n.nomina], ['Neto', (n) => n.neto],
+      ])}
+      imprimir={() => imprimir(netoPeriodo({ periodo, quien: getUsuario()?.nombre, noches: noches.map((n) => ({ ...n, titulo: titulo(n) })) }))}
+    >
+      <section className="indicadores" aria-label="Resumen de ganancia">
+        <Indicador titulo="Venta" valor={dinero(suma('ventas'))} detalle={`Sin ${dinero(suma('propinas'))} de propinas`} />
+        <Indicador titulo="Nómina pagada" valor={dinero(suma('nomina'))} detalle="Sin propinas" />
+        <Indicador titulo="Neto recibido" valor={dinero(neto)} detalle="Venta − nómina" alerta={neto < 0} />
+        <Indicador titulo="Promedio por noche" valor={dinero(Math.round(neto / noches.length))} detalle={`${noches.length} ${noches.length === 1 ? 'noche' : 'noches'}`} />
+      </section>
+      <div className="leyenda pequeno tenue" aria-hidden="true">
+        <span><i className="muestra neto" /> Neto</span>
+        <span><i className="muestra nomina" /> Nómina</span>
+      </div>
+      <div className="grafico">
+        {noches.map((n) => (
+          <div key={n.noche} className="grafico-fila" title={`${titulo(n)}: venta ${dinero(n.ventas)} − nómina ${dinero(n.nomina)} = ${dinero(n.neto)}`}>
+            <div className="grafico-etiqueta">
+              <span>{titulo(n)}</span>
+              <span className={n.neto < 0 ? 'negrita rojo' : 'negrita'}>{dinero(n.neto)}</span>
+            </div>
+            <div className="grafico-pista ganancia">
+              <div className="grafico-relleno" style={{ width: `${(Math.max(n.neto, 0) / max) * 100}%` }} />
+              <div className="grafico-relleno nomina" style={{ width: `${(Math.min(n.nomina, Math.max(n.ventas, 0)) / max) * 100}%` }} />
+            </div>
+            <div className="tenue pequeno">
+              Venta {dinero(n.ventas)} · Nómina {dinero(n.nomina)}
+            </div>
+          </div>
+        ))}
+      </div>
+    </Seccion>
   );
 }
 
