@@ -118,23 +118,23 @@ function GananciaNoches({ noches, sufijo, periodo }) {
       titulo="Ganancia por noche"
       csv={() => descargarCSV(`ganancia_${sufijo}`, noches, [
         ['Noche', (n) => n.noche], ['Cobrado', (n) => n.cobrado], ['Propinas', (n) => n.propinas],
-        ['Venta', (n) => n.ventas], ['Nómina', (n) => n.nomina], ['Neto', (n) => n.neto],
+        ['Venta', (n) => n.ventas], ['Nómina y otros gastos', (n) => n.nomina], ['Neto', (n) => n.neto],
       ])}
       imprimir={() => imprimir(netoPeriodo({ periodo, quien: getUsuario()?.nombre, noches: noches.map((n) => ({ ...n, titulo: titulo(n) })) }))}
     >
       <section className="indicadores" aria-label="Resumen de ganancia">
         <Indicador titulo="Venta" valor={dinero(suma('ventas'))} detalle={`Sin ${dinero(suma('propinas'))} de propinas`} />
-        <Indicador titulo="Nómina pagada" valor={dinero(suma('nomina'))} detalle="Sin propinas" />
-        <Indicador titulo="Neto recibido" valor={dinero(neto)} detalle="Venta − nómina" alerta={neto < 0} />
+        <Indicador titulo="Nómina y otros gastos" valor={dinero(suma('nomina'))} detalle="Sin propinas" />
+        <Indicador titulo="Neto recibido" valor={dinero(neto)} detalle="Venta − nómina y gastos" alerta={neto < 0} />
         <Indicador titulo="Promedio por noche" valor={dinero(Math.round(neto / noches.length))} detalle={`${noches.length} ${noches.length === 1 ? 'noche' : 'noches'}`} />
       </section>
       <div className="leyenda pequeno tenue" aria-hidden="true">
         <span><i className="muestra neto" /> Neto</span>
-        <span><i className="muestra nomina" /> Nómina</span>
+        <span><i className="muestra nomina" /> Nómina y gastos</span>
       </div>
       <div className="grafico">
         {noches.map((n) => (
-          <div key={n.noche} className="grafico-fila" title={`${titulo(n)}: venta ${dinero(n.ventas)} − nómina ${dinero(n.nomina)} = ${dinero(n.neto)}`}>
+          <div key={n.noche} className="grafico-fila" title={`${titulo(n)}: venta ${dinero(n.ventas)} − nómina y gastos ${dinero(n.nomina)} = ${dinero(n.neto)}`}>
             <div className="grafico-etiqueta">
               <span>{titulo(n)}</span>
               <span className={n.neto < 0 ? 'negrita rojo' : 'negrita'}>{dinero(n.neto)}</span>
@@ -144,7 +144,7 @@ function GananciaNoches({ noches, sufijo, periodo }) {
               <div className="grafico-relleno nomina" style={{ width: `${(Math.min(n.nomina, Math.max(n.ventas, 0)) / max) * 100}%` }} />
             </div>
             <div className="tenue pequeno">
-              Venta {dinero(n.ventas)} · Nómina {dinero(n.nomina)}
+              Venta {dinero(n.ventas)} · Nómina y gastos {dinero(n.nomina)}
             </div>
           </div>
         ))}

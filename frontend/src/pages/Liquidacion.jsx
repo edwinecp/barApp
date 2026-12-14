@@ -168,14 +168,14 @@ function VentasNoche({ datos, liquidados }) {
         <span className="negrita">{dinero(ventas)}</span>
       </div>
       <div className="fila-precio">
-        <span className="tenue">Nómina pagada <span className="pequeno">(sin propinas)</span></span>
+        <span className="tenue">Nómina y otros gastos <span className="pequeno">(sin propinas)</span></span>
         <span>−{dinero(nomina)}</span>
       </div>
       <div className="fila-precio total">
         <span>Neto de la noche</span>
         <span className={neto < 0 ? 'rojo' : 'verde'}>{dinero(neto)}</span>
       </div>
-      <p className="tenue pequeno">La nómina suma a quien ya está liquidado; liquida a todos para ver el neto final.</p>
+      <p className="tenue pequeno">Suma lo ya liquidado y los otros pagos y gastos anotados; regístralos todos para ver el neto final.</p>
     </section>
   );
 }
@@ -192,9 +192,9 @@ function Otros({ noche, otros, cerrada, onPagar, onAnular }) {
     }
   }
   return (
-    <section className="tarjeta" aria-label="Otros pagos de la noche">
-      <span className="negrita grande-texto">Otros pagos de la noche</span>
-      <p className="tenue pequeno">Para quien trabajó esta noche y no tiene usuario en la app: aseo, portería, DJ…</p>
+    <section className="tarjeta" aria-label="Otros pagos y gastos de la noche">
+      <span className="negrita grande-texto">Otros pagos y gastos de la noche</span>
+      <p className="tenue pequeno">Personas sin usuario en la app (aseo, portería, DJ…) y otros gastos pagados con la plata de la noche (hielo, transporte…).</p>
       {otros.map((o) => (
         <div key={o.id} className="fila-precio">
           <span>
@@ -205,7 +205,7 @@ function Otros({ noche, otros, cerrada, onPagar, onAnular }) {
               className="enlace"
               aria-label={`Imprimir comprobante de ${o.nombre}`}
               onClick={() =>
-                imprimir(comprobanteNomina({ noche: fechaCorta(noche), nombre: o.nombre, detalle: 'Pago de la noche', pago: o.pago, total: o.total, quien: getUsuario()?.nombre }))
+                imprimir(comprobanteNomina({ titulo: 'COMPROBANTE DE PAGO', noche: fechaCorta(noche), nombre: o.nombre, detalle: 'Pago de la noche', pago: o.pago, total: o.total, quien: getUsuario()?.nombre }))
               }
             >
               🖨
@@ -217,7 +217,7 @@ function Otros({ noche, otros, cerrada, onPagar, onAnular }) {
       <form className="formulario" onSubmit={pagar}>
         <div className="fila">
           <label className="oculto" htmlFor="otro-nombre">Nombre</label>
-          <input id="otro-nombre" className="campo" placeholder="Nombre (ej. Juan · DJ)" maxLength={60} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+          <input id="otro-nombre" className="campo" placeholder="Nombre o gasto (ej. Juan · DJ, Hielo)" maxLength={60} value={nombre} onChange={(e) => setNombre(e.target.value)} />
           <label className="oculto" htmlFor="otro-valor">Valor</label>
           <input id="otro-valor" className="campo" type="number" min="1" inputMode="numeric" placeholder="$" value={valor} onChange={(e) => setValor(e.target.value)} />
         </div>

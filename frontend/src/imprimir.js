@@ -150,10 +150,10 @@ export function cierreNoche(r) {
     ${fila('Total cobrado', valor(r.cobrado), 'fuerte')}
     ${fila('Propinas', `-${valor(r.propinas)}`)}
     ${fila('VENTA', valor(r.ventas), 'fuerte')}
-    ${fila('Nómina pagada', `-${valor(r.nomina)}`)}
+    ${fila('Nómina y otros gastos', `-${valor(r.nomina)}`)}
     <hr>
     ${fila('NETO', valor(r.neto), 'total')}
-    <p class="centro peq">Nómina sin propinas: las propinas no salen de la venta.</p>
+    <p class="centro peq">Nómina y gastos sin propinas: las propinas no salen de la venta.</p>
     <p class="centro peq">Revisó: ______________________</p>`;
 }
 
@@ -165,7 +165,7 @@ export function netoPeriodo({ periodo, noches, quien }) {
     ${fila('Cobrado', valor(n.cobrado))}
     ${fila('Propinas', `-${valor(n.propinas)}`)}
     ${fila('Venta', valor(n.ventas))}
-    ${fila('Nómina', `-${valor(n.nomina)}`)}
+    ${fila('Nómina y gastos', `-${valor(n.nomina)}`)}
     ${fila('Neto', valor(n.neto), 'fuerte')}`;
   return `
     ${ENCABEZADO}
@@ -179,10 +179,10 @@ export function netoPeriodo({ periodo, noches, quien }) {
     ${fila('Cobrado', valor(suma('cobrado')))}
     ${fila('Propinas', `-${valor(suma('propinas'))}`)}
     ${fila('Venta', valor(suma('ventas')), 'fuerte')}
-    ${fila('Nómina', `-${valor(suma('nomina'))}`)}
+    ${fila('Nómina y gastos', `-${valor(suma('nomina'))}`)}
     ${fila('NETO', valor(suma('neto')), 'total')}
     ${noches.length > 1 ? fila('Promedio por noche', valor(Math.round(suma('neto') / noches.length))) : ''}
-    <p class="centro peq">Neto = venta (sin propinas) − nómina pagada</p>
+    <p class="centro peq">Neto = venta (sin propinas) − nómina y otros gastos</p>
     <p class="centro peq">Revisó: ______________________</p>`;
 }
 
@@ -192,10 +192,10 @@ const FIRMA = `
     <p>C.C. _________________________</p>`;
 
 // Comprobante de pago de nómina de una persona (para que firme al recibir)
-export function comprobanteNomina({ noche, nombre, cargo, detalle, pago, propinas, fondo, total, quien }) {
+export function comprobanteNomina({ titulo = 'PAGO DE NÓMINA', noche, nombre, cargo, detalle, pago, propinas, fondo, total, quien }) {
   return `
     ${ENCABEZADO}
-    <div class="centro titulo">PAGO DE NÓMINA</div>
+    <div class="centro titulo">${esc(titulo)}</div>
     <div class="centro fuerte">Noche del ${esc(noche)}</div>
     <hr>
     <div class="grande">${esc(nombre)}</div>
