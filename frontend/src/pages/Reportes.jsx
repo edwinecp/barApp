@@ -445,14 +445,15 @@ function MovimientoInventario({ d, sufijo, periodo }) {
         ['Vendido', (i) => cant(i, i.vendido)], ['Mermas', (i) => cant(i, i.mermas)], ['Ajustes', (i) => cant(i, i.ajustes)],
         ['Final', (i) => cant(i, i.final)], ['Unidad', (i) => (i.contenido ? 'botellas' : i.unidad)],
       ])}
+      // La tirilla siempre lleva todos los productos (en orden alfabético), sin importar la pestaña: es para cuadrar
       imprimir={
-        lista.length
+        d.movimiento.length
           ? () =>
               imprimir(
                 inventario({
                   periodo,
                   quien: getUsuario()?.nombre,
-                  filas: lista.map((i) => ({
+                  filas: d.movimiento.map((i) => ({
                     nombre: i.nombre,
                     botellas: !!i.contenido,
                     inicial: cant(i, i.inicial),
