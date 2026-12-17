@@ -119,13 +119,14 @@ function GananciaNoches({ noches, sufijo, periodo }) {
       csv={() => descargarCSV(`ganancia_${sufijo}`, noches, [
         ['Noche', (n) => n.noche], ['Cobrado', (n) => n.cobrado], ['Propinas', (n) => n.propinas],
         ['Venta', (n) => n.ventas], ['Nómina y otros gastos', (n) => n.nomina], ['Neto', (n) => n.neto],
+        ['Datáfono (al dueño)', (n) => n.datafono], ['Entrega cajero', (n) => n.neto - n.datafono],
       ])}
       imprimir={() => imprimir(netoPeriodo({ periodo, quien: getUsuario()?.nombre, noches: noches.map((n) => ({ ...n, titulo: titulo(n) })) }))}
     >
       <section className="indicadores" aria-label="Resumen de ganancia">
         <Indicador titulo="Venta" valor={dinero(suma('ventas'))} detalle={`Sin ${dinero(suma('propinas'))} de propinas`} />
         <Indicador titulo="Nómina y otros gastos" valor={dinero(suma('nomina'))} detalle="Sin propinas" />
-        <Indicador titulo="Neto recibido" valor={dinero(neto)} detalle="Venta − nómina y gastos" alerta={neto < 0} />
+        <Indicador titulo="Neto del negocio" valor={dinero(neto)} detalle={`Venta − nómina y gastos · entrega cajero ${dinero(neto - suma('datafono'))}`} alerta={neto < 0} />
         <Indicador titulo="Promedio por noche" valor={dinero(Math.round(neto / noches.length))} detalle={`${noches.length} ${noches.length === 1 ? 'noche' : 'noches'}`} />
       </section>
       <div className="leyenda pequeno tenue" aria-hidden="true">
@@ -145,6 +146,7 @@ function GananciaNoches({ noches, sufijo, periodo }) {
             </div>
             <div className="tenue pequeno">
               Venta {dinero(n.ventas)} · Nómina y gastos {dinero(n.nomina)}
+              {n.datafono > 0 && ` · Datáfono ${dinero(n.datafono)} · Entrega cajero ${dinero(n.neto - n.datafono)}`}
             </div>
           </div>
         ))}

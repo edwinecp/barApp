@@ -22,13 +22,14 @@ const CONSULTAS = {
   // (no son del bar), la venta, la nómina pagada sin propinas y el neto = venta − nómina
   neto: `
     SELECT noche, SUM(cobrado) AS cobrado, SUM(propinas) AS propinas, SUM(cobrado - propinas) AS ventas,
-           SUM(nomina) AS nomina, SUM(cobrado - propinas - nomina) AS neto
+           SUM(nomina) AS nomina, SUM(cobrado - propinas - nomina) AS neto, SUM(datafono) AS datafono
     FROM (
-      SELECT ${NOCHE} AS noche, p.monto AS cobrado, p.propina AS propinas, 0 AS nomina
+      SELECT ${NOCHE} AS noche, p.monto AS cobrado, p.propina AS propinas, 0 AS nomina,
+             CASE WHEN p.metodo = 'tarjeta' THEN p.monto ELSE 0 END AS datafono
       FROM turnos t JOIN cuentas c ON c.turno_id = t.id JOIN pagos p ON p.cuenta_id = c.id
       WHERE ${NOCHE} BETWEEN $1::date AND $2::date
       UNION ALL
-      SELECT noche, 0, 0, pago FROM liquidaciones WHERE anulada_en IS NULL AND noche BETWEEN $1::date AND $2::date
+      SELECT noche, 0, 0, pago, 0 FROM liquidaciones WHERE anulada_en IS NULL AND noche BETWEEN $1::date AND $2::date
     ) x
     GROUP BY noche ORDER BY noche`,
 

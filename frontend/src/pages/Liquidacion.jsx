@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { useEvento } from '../tiempoReal.js';
 import { getUsuario, puede } from '../sesion.js';
-import { dinero, fechaCorta, nocheDe, nombreMetodo, sumarDias } from '../formato.js';
+import { DIRECTO_AL_DUENO, dinero, fechaCorta, nocheDe, nombreMetodo, sumarDias } from '../formato.js';
 import { cierreNoche, comprobanteFondo, comprobanteNomina, imprimir, juntos } from '../imprimir.js';
 
 // Nómina de la noche: meseros (% de sus ventas o fijo, más propinas), cajero (% de toda la venta o fijo),
@@ -129,6 +129,8 @@ function VentasNoche({ datos, liquidados }) {
   const ventas = cobrado - propinas;
   const nomina = liquidados.reduce((t, l) => t + l.pago, 0); // sin propinas: esas no salen de la venta
   const neto = ventas - nomina;
+  const alDueno = datos.metodos.filter((m) => DIRECTO_AL_DUENO.includes(m.metodo)).reduce((t, m) => t + m.monto, 0);
+  const entrega = neto - alDueno; // el cajero pagó propinas, nómina y gastos con lo que recibió
   const resumen = {
     noche: fechaCorta(datos.noche),
     abierta: datos.abiertos > 0,
@@ -138,6 +140,8 @@ function VentasNoche({ datos, liquidados }) {
     ventas,
     nomina,
     neto,
+    alDueno,
+    entrega,
     quien: getUsuario()?.nombre,
   };
   return (
@@ -175,6 +179,17 @@ function VentasNoche({ datos, liquidados }) {
         <span>Neto de la noche</span>
         <span className={neto < 0 ? 'rojo' : 'verde'}>{dinero(neto)}</span>
       </div>
+      {alDueno > 0 && (
+        <div className="fila-precio">
+          <span className="tenue">Datáfono <span className="pequeno">(le llega directo al dueño)</span></span>
+          <span>−{dinero(alDueno)}</span>
+        </div>
+      )}
+      <div className="fila-precio total">
+        <span>Entrega el cajero</span>
+        <span className={entrega < 0 ? 'rojo' : 'ambar'}>{dinero(entrega)}</span>
+      </div>
+      <p className="tenue pequeno">Lo que el cajero le debe al dueño: lo que recibió en efectivo, Nequi y transferencias, menos las propinas, la nómina y los gastos que pagó.</p>
       <p className="tenue pequeno">Suma lo ya liquidado y los otros pagos y gastos anotados; regístralos todos para ver el neto final.</p>
     </section>
   );

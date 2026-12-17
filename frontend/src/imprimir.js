@@ -153,7 +153,9 @@ export function cierreNoche(r) {
     ${fila('Nómina y otros gastos', `-${valor(r.nomina)}`)}
     <hr>
     ${fila('NETO', valor(r.neto), 'total')}
-    <p class="centro peq">Nómina y gastos sin propinas: las propinas no salen de la venta.</p>
+    ${r.alDueno ? fila('Datáfono (al dueño)', `-${valor(r.alDueno)}`) : ''}
+    ${fila('ENTREGA CAJERO', valor(r.entrega), 'total')}
+    <p class="centro peq">Nómina y gastos sin propinas: las propinas no salen de la venta. El datáfono le llega directo al dueño.</p>
     <p class="centro peq">Revisó: ______________________</p>`;
 }
 
@@ -166,7 +168,9 @@ export function netoPeriodo({ periodo, noches, quien }) {
     ${fila('Propinas', `-${valor(n.propinas)}`)}
     ${fila('Venta', valor(n.ventas))}
     ${fila('Nómina y gastos', `-${valor(n.nomina)}`)}
-    ${fila('Neto', valor(n.neto), 'fuerte')}`;
+    ${fila('Neto', valor(n.neto), 'fuerte')}
+    ${n.datafono ? fila('Datáfono (al dueño)', `-${valor(n.datafono)}`) : ''}
+    ${fila('Entrega cajero', valor(n.neto - n.datafono))}`;
   return `
     ${ENCABEZADO}
     <div class="centro titulo">NETO POR NOCHE</div>
@@ -181,6 +185,8 @@ export function netoPeriodo({ periodo, noches, quien }) {
     ${fila('Venta', valor(suma('ventas')), 'fuerte')}
     ${fila('Nómina y gastos', `-${valor(suma('nomina'))}`)}
     ${fila('NETO', valor(suma('neto')), 'total')}
+    ${fila('Datáfono (al dueño)', `-${valor(suma('datafono'))}`)}
+    ${fila('Entrega cajero', valor(suma('neto') - suma('datafono')), 'fuerte')}
     ${noches.length > 1 ? fila('Promedio por noche', valor(Math.round(suma('neto') / noches.length))) : ''}
     <p class="centro peq">Neto = venta (sin propinas) − nómina y otros gastos</p>
     <p class="centro peq">Revisó: ______________________</p>`;

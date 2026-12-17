@@ -47,6 +47,10 @@ export const METODOS = [
 ];
 export const nombreMetodo = Object.fromEntries(METODOS);
 
+// Medios que le llegan directo al dueño: el cajero no responde por esa plata (todo lo demás lo recibe y paga el cajero).
+// shortcut: fijo en el código; si otro bar maneja distinto, pasarlo a Ajustes
+export const DIRECTO_AL_DUENO = ['tarjeta'];
+
 // Para buscar sin fijarse en tildes, mayúsculas ni signos: "Buchanan's Añejo" → "buchanans anejo"
 const simple = (t) => t.normalize('NFD').replace(/[^\p{L}\p{N}\s]/gu, '').toLowerCase();
 
