@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { getUsuario, puede } from '../sesion.js';
-import { imprimir, inventario, netoPeriodo } from '../imprimir.js';
+import { imprimir, inventario, netoPeriodo, ventasProducto } from '../imprimir.js';
 import { dinero, existencias, fechaCorta, nocheDe, nombreMetodo, paginar, sumarDias } from '../formato.js';
 import Paginador from '../Paginador.jsx';
 
@@ -89,6 +89,13 @@ export default function Reportes() {
       {datos?.neto.length > 0 && (
         <GananciaNoches
           noches={datos.neto}
+          sufijo={sufijo}
+          periodo={desde === hasta ? `Noche del ${fechaCorta(desde)}` : `${fechaCorta(desde)} – ${fechaCorta(hasta)}`}
+        />
+      )}
+      {datos?.ventas_producto.length > 0 && (
+        <VentasProducto
+          filas={datos.ventas_producto}
           sufijo={sufijo}
           periodo={desde === hasta ? `Noche del ${fechaCorta(desde)}` : `${fechaCorta(desde)} – ${fechaCorta(hasta)}`}
         />
@@ -504,6 +511,83 @@ function MovimientoInventario({ d, sufijo, periodo }) {
           </tbody>
         </table>
       )}
+      <Paginador pagina={hoja.pagina} paginas={hoja.paginas} onCambio={setPagina} />
+    </Seccion>
+  );
+}
+
+// Ventas por producto: todo el período o una noche. Los cubetazos ya vienen sumados a su cerveza (ver reportes.js).
+// Final = existencias al cierre del período, no de la noche elegida.
+function VentasProducto({ filas, sufijo, periodo }) {
+  const [noche, setNoche] = useState('todas');
+  const [pagina, setPagina] = useState(0);
+  const noches = [...new Set(filas.map((f) => f.noche))];
+  const elegidas = noche === 'todas' ? filas : filas.filter((f) => f.noche === noche);
+  const porProducto = Object.values(
+    elegidas.reduce((acc, f) => {
+      const p = (acc[f.id] ??= { ...f, cantidad: 0, valor: 0, cortesia: 0, valor_cortesia: 0 });
+      for (const k of ['cantidad', 'valor', 'cortesia', 'valor_cortesia']) p[k] += f[k];
+      return acc;
+    }, {}),
+  ).sort((a, b) => b.valor - a.valor || b.cortesia - a.cortesia);
+  const total = (k) => porProducto.reduce((t, p) => t + p[k], 0);
+  const n = (x) => (x ? Number(x).toLocaleString('es-CO', { maximumFractionDigits: 2 }) : '·');
+  const hoja = paginar(porProducto, pagina, 15);
+  const titulo = noche === 'todas' ? periodo : `Noche del ${fechaCorta(noche)}`;
+  return (
+    <Seccion
+      titulo="Ventas por producto"
+      csv={() => descargarCSV(`ventas_por_producto_${sufijo}`, filas, [
+        ['Noche', (f) => f.noche], ['Categoría', (f) => f.categoria ?? ''], ['Producto', (f) => f.nombre],
+        ['Vendidas', (f) => f.cantidad], ['Venta', (f) => f.valor], ['Cortesía', (f) => f.cortesia],
+        ['Cortesía (precio carta)', (f) => f.valor_cortesia], ['Inventario final', (f) => f.final ?? ''],
+      ])}
+      imprimir={() => imprimir(ventasProducto({ periodo: titulo, quien: getUsuario()?.nombre, filas: porProducto, total: total('valor'), cortesia: total('valor_cortesia') }))}
+      extra={
+        noches.length > 1 && (
+          <div className="pestanas desliza">
+            {['todas', ...noches].map((v) => (
+              <button key={v} className={noche === v ? 'chip activo' : 'chip'} aria-pressed={noche === v} onClick={() => { setNoche(v); setPagina(0); }}>
+                {v === 'todas' ? 'Todas' : fechaCorta(v)}
+              </button>
+            ))}
+          </div>
+        )
+      }
+    >
+      <p className="tenue pequeno">Los cubetazos van sumados a cada cerveza. Final = inventario al cierre del período.</p>
+      <table className="kardex">
+        <thead>
+          <tr>
+            <th scope="col">Producto</th>
+            <th scope="col"><abbr title="Unidades vendidas">Vend.</abbr></th>
+            <th scope="col">Venta</th>
+            <th scope="col"><abbr title="Cortesías">Cort.</abbr></th>
+            <th scope="col">Final</th>
+          </tr>
+        </thead>
+        <tbody>
+          {hoja.items.map((p) => (
+            <tr key={p.id}>
+              <th scope="row">{p.nombre}</th>
+              <td>{n(p.cantidad)}</td>
+              <td className="ambar">{dinero(p.valor)}</td>
+              <td>{n(p.cortesia)}</td>
+              <td className="negrita">{p.final == null ? '—' : n(p.final)}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row" className="negrita">Total</th>
+            <td>{n(total('cantidad'))}</td>
+            <td className="negrita">{dinero(total('valor'))}</td>
+            <td>{n(total('cortesia'))}</td>
+            <td />
+          </tr>
+        </tfoot>
+      </table>
+      {total('valor_cortesia') > 0 && <p className="tenue pequeno">Cortesías a precio de carta: {dinero(total('valor_cortesia'))} (no suman en la venta)</p>}
       <Paginador pagina={hoja.pagina} paginas={hoja.paginas} onCambio={setPagina} />
     </Seccion>
   );

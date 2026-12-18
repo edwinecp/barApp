@@ -65,6 +65,39 @@ const CONSULTAS = {
            SUM(v.cantidad * v.costo_unit) AS costo, bool_and(COALESCE(v.costo_unit, 0) > 0) AS con_costo
     FROM v JOIN productos p ON p.id = v.producto_id GROUP BY p.id ORDER BY valor DESC`,
 
+  // Ventas por producto y noche. Los combos de una sola bebida (cubetazos) se suman a la bebida suelta que llevan:
+  // un Cubetazo 10 Coronita = 10 Coronitas y su valor. Cortesías aparte, a precio de carta. final = existencias al
+  // cierre del período (solo productos de un insumo; en botellas o unidades de la venta suelta)
+  ventas_producto: `
+    SELECT x.*, (
+      SELECT ROUND((i.stock_actual - COALESCE((SELECT SUM(m.cantidad) FROM movimientos_inv m
+                     WHERE m.insumo_id = i.id AND ${nocheDe('m.creado_en')} > $2::date), 0)) / r.cantidad, 2)
+      FROM recetas r JOIN insumos i ON i.id = r.insumo_id
+      WHERE r.producto_id = x.id AND NOT r.acompanante
+        AND (SELECT count(*) FROM recetas r2 WHERE r2.producto_id = x.id AND NOT r2.acompanante) = 1
+    ) AS final
+    FROM (
+      SELECT t.noche, COALESCE(d.id, p.id) AS id, COALESCE(d.nombre, p.nombre) AS nombre, cat.nombre AS categoria,
+             COALESCE(SUM(v.cantidad * COALESCE(r.cantidad / d.cantidad, 1)) FILTER (WHERE v.cortesia_motivo IS NULL), 0) AS cantidad,
+             SUM(v.cantidad * v.precio_unit) AS valor,
+             COALESCE(SUM(v.cantidad * COALESCE(r.cantidad / d.cantidad, 1)) FILTER (WHERE v.cortesia_motivo IS NOT NULL), 0) AS cortesia,
+             COALESCE(SUM(v.cantidad * v.precio_lista) FILTER (WHERE v.cortesia_motivo IS NOT NULL), 0) AS valor_cortesia
+      FROM v JOIN t ON t.id = v.turno_id JOIN productos p ON p.id = v.producto_id
+      LEFT JOIN LATERAL (
+        SELECT r.insumo_id, r.cantidad FROM recetas r
+        WHERE r.producto_id = p.id AND p.tipo = 'preparado' AND NOT r.acompanante
+          AND (SELECT count(*) FROM recetas r2 WHERE r2.producto_id = p.id AND NOT r2.acompanante) = 1
+      ) r ON true
+      LEFT JOIN LATERAL (
+        SELECT pd.id, pd.nombre, pd.categoria_id, rd.cantidad FROM recetas rd JOIN productos pd ON pd.id = rd.producto_id
+        WHERE rd.insumo_id = r.insumo_id AND NOT rd.acompanante AND pd.tipo = 'directo'
+        ORDER BY pd.activo DESC, pd.id LIMIT 1
+      ) d ON true
+      LEFT JOIN categorias cat ON cat.id = COALESCE(d.categoria_id, p.categoria_id)
+      GROUP BY 1, 2, 3, 4
+    ) x
+    ORDER BY x.noche, x.valor DESC`,
+
   meseros: `
     SELECT u.nombre, COALESCE(a.ventas, 0) AS ventas, COALESCE(a.cuentas, 0) AS cuentas, COALESCE(b.propinas, 0) AS propinas
     FROM usuarios u

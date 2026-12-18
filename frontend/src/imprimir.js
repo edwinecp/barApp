@@ -136,6 +136,30 @@ export function inventario({ periodo, filas, quien }) {
     <p class="centro peq">Revisó: ______________________</p>`;
 }
 
+// Ventas por producto (cubetazos ya sumados a su cerveza): vendidas, venta, cortesías e inventario final
+export function ventasProducto({ periodo, filas, total, cortesia, quien }) {
+  const n = (x) => (x ? Number(x).toLocaleString('es-CO', { maximumFractionDigits: 2 }) : '·');
+  const lineas = filas
+    .map(
+      (p) => `<div class="inv-prod">${esc(p.nombre)}</div>
+      <div class="inv cuatro"><span>${n(p.cantidad)}</span><span class="fuerte">${valor(p.valor)}</span><span>${n(p.cortesia)}</span><span class="fuerte">${p.final == null ? '—' : n(p.final)}</span></div>`,
+    )
+    .join('');
+  return `
+    ${ENCABEZADO}
+    <div class="centro titulo">VENTAS POR PRODUCTO</div>
+    <div class="centro fuerte">${esc(periodo)}</div>
+    <div class="centro peq">Impreso ${fecha()} · ${esc(quien ?? '')}</div>
+    <hr>
+    <div class="inv cuatro inv-cab"><span>Vend.</span><span>Venta</span><span>Cort.</span><span>Final</span></div>
+    ${lineas}
+    <hr>
+    ${fila('TOTAL VENTA', valor(total), 'total')}
+    ${cortesia ? fila('Cortesías (precio carta)', valor(cortesia)) : ''}
+    <p class="centro peq">Cubetazos sumados a cada cerveza. Final = inventario al cierre.</p>
+    <p class="centro peq">Revisó: ______________________</p>`;
+}
+
 // Ventas de la noche para el cajero: por medio de pago, propinas, venta, nómina y neto
 export function cierreNoche(r) {
   return `
@@ -265,6 +289,7 @@ const ESTILO = `
   /* Inventario: nombre del producto y debajo sus 5 cifras en columnas */
   .inv-prod { font-weight: 700; margin-top: 5px; border-top: 1px dotted #000; padding-top: 3px; }
   .inv { display: grid; grid-template-columns: repeat(5, 1fr); text-align: right; }
+  .inv.cuatro { grid-template-columns: 1fr 2.2fr 1fr 1fr; }
   .inv-cab { font-size: 11px; font-weight: 700; border-bottom: 1px solid #000; padding-bottom: 2px; }
   .regla { border: 2px solid #000; padding: 6px 0; text-align: center; font-weight: 700; }`;
 
