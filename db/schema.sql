@@ -297,6 +297,7 @@ CREATE TABLE fondo_repartos (
 -- Salón donde trabaja el mesero esta vez; lo elige al entrar (migración 019)
 ALTER TABLE usuarios ADD COLUMN salon_id INT REFERENCES salones(id);
 ALTER TABLE usuarios ADD COLUMN salon_noche DATE;  -- noche para la que eligió el salón: vale toda esa noche (020)
+ALTER TABLE usuarios ADD COLUMN salones_extra INT[] NOT NULL DEFAULT '{}';  -- salones que caja le suma esa noche (028)
 
 -- Login rápido (migración 021): huella del PIN (HMAC con clave del servidor) para buscar al usuario sin comparar su PIN contra todos.
 -- La llena el login la primera vez que cada uno entra; si se cambia el PIN, el trigger la borra y se vuelve a llenar.

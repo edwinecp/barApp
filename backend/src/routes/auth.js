@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import { auth, dispositivoDe, SALON_HOY, tokenDispositivo, tokenSesion } from '../auth.js';
+import { auth, dispositivoDe, SALON_HOY, salonesHoy, tokenDispositivo, tokenSesion } from '../auth.js';
 import { nocheDe, query, tx } from '../db.js';
 import { httpError } from '../errores.js';
 import { devolver, gastar, ipDe } from '../limite.js';
@@ -83,10 +83,10 @@ router.put('/salon', auth(['mesero']), async (req, res) => {
     await db.query('SELECT pg_advisory_xact_lock(4242, $1)', [rows[0].id]); // dos meseros eligiendo el mismo salón a la vez
     // Un salón es de un solo mesero por noche
     const otro = (
-      await db.query(`SELECT nombre FROM usuarios WHERE ${SALON_HOY} = $1 AND id <> $2 AND activo AND rol = 'mesero'`, [rows[0].id, req.user.id])
+      await db.query(`SELECT nombre FROM usuarios WHERE $1 = ANY(${salonesHoy()}) AND id <> $2 AND activo AND rol = 'mesero'`, [rows[0].id, req.user.id])
     ).rows[0];
     if (otro) throw httpError(400, `${rows[0].nombre} ya lo tiene ${otro.nombre} esta noche`);
-    await db.query(`UPDATE usuarios SET salon_id = $2, salon_noche = ${nocheDe('now()')} WHERE id = $1`, [req.user.id, rows[0].id]);
+    await db.query(`UPDATE usuarios SET salon_id = $2, salones_extra = '{}', salon_noche = ${nocheDe('now()')} WHERE id = $1`, [req.user.id, rows[0].id]);
     return rows[0];
   });
   res.json({ salon_id: salon.id, salon_nombre: salon.nombre });

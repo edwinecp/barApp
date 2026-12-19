@@ -1,6 +1,6 @@
 import { Router } from 'express';
-import { query } from '../db.js';
-import { auth, SALON_HOY } from '../auth.js';
+import { nocheDe, query, tx } from '../db.js';
+import { auth, SALON_HOY, salonesHoy } from '../auth.js';
 import { httpError, avisar } from '../errores.js';
 import { cifrarPin } from '../pin.js';
 
@@ -8,7 +8,7 @@ const router = Router();
 const ROLES = ['admin', 'cajero', 'mesero', 'bartender', 'personal'];
 // pin_viejo: sigue con un PIN de 4 dígitos, que ya no sirve para entrar
 const CAMPOS = `id, nombre, rol, cargo, pago_dia, activo, pin_version = 0 AND rol <> 'personal' AS pin_viejo,
-  (SELECT s.nombre FROM salones s WHERE s.id = ${SALON_HOY}) AS salon_hoy`;
+  (SELECT string_agg(s.nombre, ', ') FROM salones s WHERE s.id = ANY(${salonesHoy()})) AS salon_hoy`;
 
 // Valor por noche trabajada: vacío = sin valor fijo; si viene, pesos ≥ 0
 function leerPagoDia(v) {
@@ -24,10 +24,43 @@ router.get('/', auth(['admin']), async (req, res) => {
   res.json((await query(`SELECT ${CAMPOS} FROM usuarios ORDER BY activo DESC, nombre`)).rows);
 });
 
-// DELETE /api/usuarios/:id/salon → el mesero puede volver a elegir salón esta noche (si se equivocó).
-// El cajero también, para no tener que llamar al administrador.
+// GET /api/usuarios/meseros → los meseros activos, para que caja les asigne salón
+router.get('/meseros', auth(['admin', 'cajero']), async (req, res) => {
+  res.json((await query(`SELECT id, nombre FROM usuarios WHERE activo AND rol = 'mesero' ORDER BY nombre`)).rows);
+});
+
+// PUT /api/usuarios/:id/salon  { salon_id } → caja le suma un salón al mesero esta noche (si se llenó el suyo).
+// Si aún no tenía salón, ese queda como el suyo. Un salón puede quedar con varios meseros.
+router.put('/:id/salon', auth(['admin', 'cajero']), async (req, res) => {
+  await tx(async (db) => {
+    const salon = (await db.query('SELECT id FROM salones WHERE id = $1 AND activo AND NOT solo_caja', [req.body?.salon_id])).rows[0];
+    if (!salon) throw httpError(400, 'Elige un salón');
+    const { rowCount } = await db.query(
+      `UPDATE usuarios SET
+         salon_id = CASE WHEN ${SALON_HOY} IS NULL THEN $2 ELSE salon_id END,
+         salones_extra = CASE WHEN ${SALON_HOY} IS NULL THEN '{}'
+                              WHEN $2 = ANY(${salonesHoy()}) THEN salones_extra
+                              ELSE array_append(salones_extra, $2) END,
+         salon_noche = ${nocheDe('now()')}
+       WHERE id = $1 AND activo AND rol = 'mesero'`,
+      [req.params.id, salon.id],
+    );
+    if (!rowCount) throw httpError(400, 'Ese usuario no es un mesero activo');
+  });
+  avisar(req, 'mesas:update');
+  res.json({ ok: true });
+});
+
+// DELETE /api/usuarios/:id/salon[?salon=ID] → con ?salon de los que caja le sumó, solo le quita ese.
+// Si no, lo libera del todo y vuelve a elegir salón esta noche (si se equivocó). Admin o cajero.
 router.delete('/:id/salon', auth(['admin', 'cajero']), async (req, res) => {
-  await query(`UPDATE usuarios SET salon_id = NULL, salon_noche = NULL WHERE id = $1 AND rol = 'mesero'`, [req.params.id]);
+  const extra = Number(req.query.salon) || null;
+  const quitado = extra && (await query(
+    `UPDATE usuarios SET salones_extra = array_remove(salones_extra, $2)
+     WHERE id = $1 AND salon_noche = ${nocheDe('now()')} AND $2 = ANY(salones_extra)`,
+    [req.params.id, extra],
+  )).rowCount;
+  if (!quitado) await query(`UPDATE usuarios SET salon_id = NULL, salones_extra = '{}', salon_noche = NULL WHERE id = $1 AND rol = 'mesero'`, [req.params.id]);
   avisar(req, 'mesas:update');
   res.json({ ok: true });
 });

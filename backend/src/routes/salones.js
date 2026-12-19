@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { query, ZONA } from '../db.js';
-import { auth, SALON_HOY } from '../auth.js';
+import { auth, salonesHoy } from '../auth.js';
 import { httpError, avisar } from '../errores.js';
 
 const router = Router();
@@ -16,10 +16,10 @@ const TOTAL_CUENTA = `
 router.get('/', auth(), async (req, res) => {
   const salones = (
     await query(`SELECT s.id, s.nombre, s.orden, s.activo, s.solo_caja,
-                   m.nombre AS mesero_hoy, m.id AS mesero_hoy_id
+                   COALESCE((SELECT json_agg(json_build_object('id', u.id, 'nombre', u.nombre, 'extra', u.salon_id <> s.id) ORDER BY u.nombre)
+                             FROM usuarios u
+                             WHERE s.id = ANY(${salonesHoy('u.')}) AND u.activo AND u.rol = 'mesero'), '[]') AS meseros_hoy
             FROM salones s
-            LEFT JOIN LATERAL (SELECT u.id, u.nombre FROM usuarios u
-                               WHERE ${SALON_HOY.replaceAll('salon_', 'u.salon_')} = s.id AND u.activo AND u.rol = 'mesero' LIMIT 1) m ON true
             ORDER BY s.orden, s.nombre`)
   ).rows;
 

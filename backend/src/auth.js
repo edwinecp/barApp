@@ -21,6 +21,9 @@ export function dispositivoDe(token) {
 // El usuario de una sesión, leído de la base: si lo desactivaron, le cambiaron el rol o el PIN, aplica de inmediato
 // El salón del mesero vale solo la noche en que lo eligió
 export const SALON_HOY = `CASE WHEN salon_noche = ${nocheDe('now()')} THEN salon_id END`;
+// Todos los salones del mesero esta noche: el suyo y los que caja le sumó. u = alias de la tabla ('u.')
+export const salonesHoy = (u = '') =>
+  `CASE WHEN ${u}salon_noche = ${nocheDe('now()')} THEN array_prepend(${u}salon_id, ${u}salones_extra) ELSE '{}'::int[] END`;
 
 export async function usuarioDe(token) {
   if (!token) throw httpError(401, 'No has iniciado sesión');
@@ -30,7 +33,7 @@ export async function usuarioDe(token) {
   } catch {
     throw httpError(401, 'La sesión expiró, vuelve a ingresar');
   }
-  const { rows } = await query(`SELECT id, nombre, rol, ${SALON_HOY} AS salon_id FROM usuarios WHERE id = $1 AND pin_version = $2 AND activo AND rol <> 'personal'`, [
+  const { rows } = await query(`SELECT id, nombre, rol, ${SALON_HOY} AS salon_id, ${salonesHoy()} AS salones FROM usuarios WHERE id = $1 AND pin_version = $2 AND activo AND rol <> 'personal'`, [
     sesion.id ?? null,
     sesion.v ?? null,
   ]);

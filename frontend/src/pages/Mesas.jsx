@@ -26,19 +26,22 @@ export default function Mesas() {
   const navigate = useNavigate();
   const usuario = getUsuario();
   const esMesero = usuario?.rol === 'mesero';
-  const [miSalon, setMiSalon] = useState(() => usuario?.salon_id ?? null); // el mesero lo elige al entrar
+  const [misSalones, setMisSalones] = useState(() => (usuario?.salon_id ? [usuario.salon_id] : [])); // el mesero elige uno al entrar; caja le puede sumar otros
+  const [meseros, setMeseros] = useState([]); // para que caja asigne salón
 
   const cargar = useCallback(async () => {
     try {
-      const [s, t, a] = await Promise.all([
+      const [s, t, a, m] = await Promise.all([
         api.get('/salones'),
         api.get('/turnos/actual'),
         puede('admin', 'cajero') ? api.get('/inventario/alertas') : { data: [] },
+        puede('admin', 'cajero') ? api.get('/usuarios/meseros') : { data: [] },
       ]);
+      setMeseros(m.data);
       setSalones(s.data);
-      // El salón del mesero lo dice el servidor: si caja se lo libera, vuelve a elegir sin salir
+      // Los salones del mesero los dice el servidor: si caja le suma o le libera uno, lo ve sin salir
       const yo = getUsuario();
-      if (yo?.rol === 'mesero') setMiSalon(s.data.find((x) => x.mesero_hoy_id === yo.id)?.id ?? null);
+      if (yo?.rol === 'mesero') setMisSalones(s.data.filter((x) => x.meseros_hoy.some((m) => m.id === yo.id)).map((x) => x.id));
       setTurno(t.data);
       setAlertas(a.data);
       setError('');
@@ -82,7 +85,7 @@ export default function Mesas() {
   }
   useEvento('turno:update', cargar);
 
-  const visibles = salones.filter((s) => s.activo && (!esMesero || s.id === miSalon) && !(s.solo_caja && !puede('admin', 'cajero')));
+  const visibles = salones.filter((s) => s.activo && (!esMesero || misSalones.includes(s.id)) && !(s.solo_caja && !puede('admin', 'cajero')));
   const salon = visibles.find((s) => s.id === salonId) || visibles[0];
   const todas = visibles.flatMap((s) => s.mesas.filter((m) => m.activa));
   const ocupadas = todas.filter((m) => m.cuenta_id).length;
@@ -112,17 +115,30 @@ export default function Mesas() {
     try {
       await api.put('/auth/salon', { salon_id: s.id });
       localStorage.setItem('usuario', JSON.stringify({ ...getUsuario(), salon_id: s.id }));
-      setMiSalon(s.id);
+      setMisSalones([s.id]);
       setError('');
     } catch (e) {
       setError(mensajeError(e));
     }
   }
 
-  async function liberarSalon(s) {
-    if (!window.confirm(`¿Liberar ${s.nombre}? ${s.mesero_hoy} tendrá que elegir salón de nuevo.`)) return;
+  // Sumado por caja: solo se le quita ese salón. El suyo: queda libre y elige de nuevo.
+  async function liberarSalon(s, m) {
+    const pregunta = m.extra ? `¿Quitarle ${s.nombre} a ${m.nombre}? Sigue en su salón.` : `¿Liberar a ${m.nombre}? Tendrá que elegir salón de nuevo.`;
+    if (!window.confirm(pregunta)) return;
     try {
-      await api.delete(`/usuarios/${s.mesero_hoy_id}/salon`);
+      await api.delete(`/usuarios/${m.id}/salon`, { params: m.extra ? { salon: s.id } : {} });
+      cargar();
+    } catch (e) {
+      setError(mensajeError(e));
+    }
+  }
+
+  async function asignarSalon(s, id) {
+    const m = meseros.find((x) => x.id === Number(id));
+    if (!m || !window.confirm(`¿${m.nombre} también atiende ${s.nombre} esta noche?`)) return;
+    try {
+      await api.put(`/usuarios/${m.id}/salon`, { salon_id: s.id });
       cargar();
     } catch (e) {
       setError(mensajeError(e));
@@ -147,7 +163,7 @@ export default function Mesas() {
     navigate('/login', { replace: true });
   }
 
-  if (esMesero && !miSalon) {
+  if (esMesero && !misSalones.length) {
     return (
       <main className="pantalla">
         <header className="encabezado">
@@ -166,9 +182,9 @@ export default function Mesas() {
         {salones
           .filter((s) => s.activo && !s.solo_caja)
           .map((s) => (
-            <button key={s.id} className="boton borde ancho" onClick={() => elegirMiSalon(s)} disabled={Boolean(s.mesero_hoy)}>
+            <button key={s.id} className="boton borde ancho" onClick={() => elegirMiSalon(s)} disabled={s.meseros_hoy.length > 0}>
               {s.nombre}
-              {s.mesero_hoy && <span className="tenue pequeno"> · lo tiene {s.mesero_hoy}</span>}
+              {s.meseros_hoy.length > 0 && <span className="tenue pequeno"> · lo tiene {s.meseros_hoy.map((m) => m.nombre).join(', ')}</span>}
             </button>
           ))}
       </main>
@@ -258,13 +274,28 @@ export default function Mesas() {
         <span><i className="dot reservada" /> Reservada</span>
       </div>
 
-      {puede('admin', 'cajero') && salon?.mesero_hoy && (
-        <p className="tenue pequeno">
-          Mesero hoy: {salon.mesero_hoy} ·{' '}
-          <button className="enlace ambar" onClick={() => liberarSalon(salon)}>
-            Liberar salón
-          </button>
-        </p>
+      {puede('admin', 'cajero') && salon && !salon.solo_caja && (
+        <div className="tenue pequeno">
+          {salon.meseros_hoy.length ? 'Meseros hoy: ' : 'Sin mesero hoy'}
+          {salon.meseros_hoy.map((m) => (
+            <span key={m.id}>
+              {m.nombre}
+              {m.extra && ' (de apoyo)'} ·{' '}
+              <button className="enlace ambar" onClick={() => liberarSalon(salon, m)}>
+                {m.extra ? 'Quitar' : 'Liberar'}
+              </button>{' '}
+            </span>
+          ))}
+          <label htmlFor="asignar-mesero" className="asignar">Asignar otro mesero a {salon.nombre}</label>
+          <select id="asignar-mesero" className="campo" value="" onChange={(e) => asignarSalon(salon, e.target.value)}>
+              <option value="">Elegir mesero…</option>
+              {meseros
+                .filter((m) => !salon.meseros_hoy.some((x) => x.id === m.id))
+                .map((m) => (
+                  <option key={m.id} value={m.id}>{m.nombre}</option>
+                ))}
+          </select>
+        </div>
       )}
 
       {error && <p className="error" role="alert">{error}</p>}

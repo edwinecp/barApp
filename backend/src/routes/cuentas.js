@@ -173,7 +173,7 @@ async function venderLinea(db, { cuenta, producto, cantidad, precio, promoId, no
 function soloSuSalon(usuario, salonId) {
   if (usuario.rol !== 'mesero') return;
   if (!usuario.salon_id) throw httpError(400, 'Elige primero el salón donde trabajas');
-  if (usuario.salon_id !== salonId) throw httpError(403, 'Esa mesa es de otro salón');
+  if (!usuario.salones.includes(salonId)) throw httpError(403, 'Esa mesa es de otro salón');
 }
 
 function leerItems(body) {
