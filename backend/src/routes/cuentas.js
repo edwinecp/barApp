@@ -7,7 +7,9 @@ import { cobrables, precioCon, promosVigentes } from '../promos.js';
 const router = Router();
 const ABIERTAS = ['abierta', 'por_cobrar'];
 const METODOS = ['efectivo', 'tarjeta', 'nequi', 'daviplata', 'transferencia'];
-const atienden = auth(['admin', 'cajero', 'mesero']);
+const atienden = auth(['admin', 'cajero', 'mesero', 'bartender']);
+// Mesero y auxiliar de barra solo tocan sus propias cuentas y no las cambian después de pedida la cuenta
+const LIMITADOS = ['mesero', 'bartender'];
 const cobran = auth(['admin', 'cajero']);
 
 // Trae una cuenta con sus ítems, pagos y total
@@ -68,7 +70,7 @@ async function cuentaAbierta(db, id, usuario) {
   const { rows } = await db.query('SELECT id, estado, mesero_id FROM cuentas WHERE id = $1 FOR UPDATE', [id]);
   if (!rows[0]) throw httpError(404, 'Cuenta no encontrada');
   if (!ABIERTAS.includes(rows[0].estado)) throw httpError(400, 'La cuenta ya está cerrada');
-  if (usuario?.rol === 'mesero' && rows[0].mesero_id !== usuario.id) throw httpError(403, 'Esta mesa la atiende otro mesero');
+  if (LIMITADOS.includes(usuario?.rol) && rows[0].mesero_id !== usuario.id) throw httpError(403, 'Esta mesa la atiende otro mesero');
   return rows[0];
 }
 
@@ -87,13 +89,13 @@ router.post('/', atienden, async (req, res) => {
 
   const id = await tx(async (db) => {
     const { rows } = await db.query(
-      `SELECT m.salon_id FROM mesas m JOIN salones s ON s.id = m.salon_id
+      `SELECT m.salon_id, s.solo_caja FROM mesas m JOIN salones s ON s.id = m.salon_id
        WHERE m.id = $1 AND m.activa AND s.activo`,
       [mesa_id],
     );
     if (!rows[0]) throw httpError(400, 'La mesa no está disponible');
     const salonId = rows[0].salon_id;
-    soloSuSalon(req.user, salonId);
+    soloSuSalon(req.user, rows[0]);
     // La cuenta queda en el turno abierto. FOR SHARE: si en este instante están cerrando la caja,
     // espera; y si la cerraron, no encuentra turno y no abre la cuenta.
     let cuenta = (
@@ -169,8 +171,9 @@ async function venderLinea(db, { cuenta, producto, cantidad, precio, promoId, no
   );
 }
 
-// El mesero trabaja en el salón que eligió al entrar
-function soloSuSalon(usuario, salonId) {
+// El mesero trabaja en el salón que eligió al entrar (y los que caja le sume); el auxiliar de barra, solo en Mostrador
+function soloSuSalon(usuario, { salon_id: salonId, solo_caja }) {
+  if (usuario.rol === 'bartender' && !solo_caja) throw httpError(403, 'Desde la barra solo se vende en el Mostrador');
   if (usuario.rol !== 'mesero') return;
   if (!usuario.salon_id) throw httpError(400, 'Elige primero el salón donde trabajas');
   if (!usuario.salones.includes(salonId)) throw httpError(403, 'Esa mesa es de otro salón');
@@ -186,7 +189,7 @@ function leerItems(body) {
 async function agregarItems(db, cuentaId, items, usuario, rol) {
   const { estado } = await cuentaAbierta(db, cuentaId, { id: usuario, rol });
   // Pedida la cuenta, la mesa queda bloqueada para el mesero; solo caja puede agregar (y la reabre)
-  if (estado === 'por_cobrar' && rol === 'mesero') throw httpError(400, 'Ya pidieron la cuenta de esta mesa: no se pueden agregar más pedidos');
+  if (estado === 'por_cobrar' && LIMITADOS.includes(rol)) throw httpError(400, 'Ya pidieron la cuenta de esta mesa: no se pueden agregar más pedidos');
   const promos = await promosVigentes(db); // el precio lo decide el servidor, con la hora del bar
   for (const it of items) {
     const cantidad = parseInt(it.cantidad, 10);
@@ -251,10 +254,11 @@ router.post('/:id/reabrir', cobran, async (req, res) => {
   res.json(await cargarCuenta(req.params.id));
 });
 
-// POST /api/cuentas/:id/impresa → se imprimió para entregarla (la mesa se ve en verde)
-router.post('/:id/impresa', cobran, async (req, res) => {
+// POST /api/cuentas/:id/impresa → se imprimió para entregarla (la mesa se ve en verde).
+// El auxiliar de barra también imprime, de cualquier salón (no cobra).
+router.post('/:id/impresa', auth(['admin', 'cajero', 'bartender']), async (req, res) => {
   await tx(async (db) => {
-    await cuentaAbierta(db, req.params.id, req.user);
+    await cuentaAbierta(db, req.params.id);
     await db.query('UPDATE cuentas SET impresa_en = now() WHERE id = $1', [req.params.id]);
   });
   avisar(req, 'mesas:update');
@@ -273,7 +277,7 @@ router.post('/:id/items/:itemId/anular', atienden, async (req, res) => {
       [req.params.itemId, req.params.id],
     );
     if (!rows[0]) throw httpError(404, 'Producto no encontrado en la cuenta');
-    if (rows[0].estado !== 'pendiente' && req.user.rol === 'mesero') {
+    if (rows[0].estado !== 'pendiente' && LIMITADOS.includes(req.user.rol)) {
       throw httpError(403, 'Este producto ya salió de la barra: solo caja puede anularlo');
     }
     const k = req.body?.cantidad === undefined ? rows[0].cantidad : Number(req.body.cantidad);
@@ -429,12 +433,12 @@ router.post('/:id/trasladar', atienden, async (req, res) => {
     await tx(async (db) => {
       await cuentaAbierta(db, req.params.id, req.user);
       const { rows } = await db.query(
-        `SELECT m.salon_id FROM mesas m JOIN salones s ON s.id = m.salon_id
+        `SELECT m.salon_id, s.solo_caja FROM mesas m JOIN salones s ON s.id = m.salon_id
          WHERE m.id = $1 AND m.activa AND s.activo`,
         [mesaId],
       );
       if (!rows[0]) throw httpError(400, 'La mesa de destino no está disponible');
-      soloSuSalon(req.user, rows[0].salon_id);
+      soloSuSalon(req.user, rows[0]);
       await db.query('UPDATE cuentas SET mesa_id = $1, salon_id = $2 WHERE id = $3', [
         mesaId,
         rows[0].salon_id,

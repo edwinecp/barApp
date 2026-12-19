@@ -201,7 +201,7 @@ function PedidoCuenta() {
         {hayPromo && <span className="etiqueta promo">HAPPY HOUR</span>}
         {cuenta.estado === 'por_cobrar' && <span className="etiqueta roja">CUENTA</span>}
         {/* Imprime caja: el mesero no */}
-        {cuenta.total > 0 && puede('admin', 'cajero') && (
+        {cuenta.total > 0 && puede('admin', 'cajero', 'bartender') && (
           <button className="redondo" aria-label="Imprimir cuenta" title="Imprimir cuenta" onClick={() => imprimirCuenta(cuenta, api)}>
             🖨
           </button>
@@ -222,7 +222,7 @@ function PedidoCuenta() {
             </button>
           ))}
           <button className="pestana" onClick={nuevoCliente}>+ Cliente</button>
-          {cuenta.clientes.length > 1 && puede('admin', 'cajero') && (
+          {cuenta.clientes.length > 1 && puede('admin', 'cajero', 'bartender') && (
             <button className="pestana" onClick={imprimirTodas}>🖨 Todas</button>
           )}
         </nav>

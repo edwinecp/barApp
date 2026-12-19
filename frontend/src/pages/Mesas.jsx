@@ -4,6 +4,7 @@ import api, { mensajeError } from '../api.js';
 import { useEvento } from '../tiempoReal.js';
 import { getUsuario, cerrarSesion, puede } from '../sesion.js';
 import { dinero, minutosDesde, tiempo } from '../formato.js';
+import { imprimirCuenta } from '../imprimir.js';
 
 // '21:30' → '9:30 p. m.'
 const hora12 = (h) => {
@@ -26,6 +27,7 @@ export default function Mesas() {
   const navigate = useNavigate();
   const usuario = getUsuario();
   const esMesero = usuario?.rol === 'mesero';
+  const esBarra = usuario?.rol === 'bartender'; // auxiliar de barra: vende solo en Mostrador e imprime cuentas
   const [misSalones, setMisSalones] = useState(() => (usuario?.salon_id ? [usuario.salon_id] : [])); // el mesero elige uno al entrar; caja le puede sumar otros
   const [meseros, setMeseros] = useState([]); // para que caja asigne salón
 
@@ -85,7 +87,17 @@ export default function Mesas() {
   }
   useEvento('turno:update', cargar);
 
-  const visibles = salones.filter((s) => s.activo && (!esMesero || misSalones.includes(s.id)) && !(s.solo_caja && !puede('admin', 'cajero')));
+  const visibles = salones.filter((s) =>
+    s.activo && (esBarra ? s.solo_caja : (!esMesero || misSalones.includes(s.id)) && !(s.solo_caja && !puede('admin', 'cajero'))),
+  );
+  // Las que pidieron la cuenta, de todos los salones: el auxiliar de barra las imprime para que el mesero las lleve
+  const porImprimir = esBarra
+    ? salones.flatMap((s) =>
+        [...s.mesas.map((m) => ({ ...m, mesa: m.nombre })), ...s.cuentasNombre.map((c) => ({ ...c, mesa: c.mesa_padre }))]
+          .filter((c) => c.cuenta_id && c.cuenta_estado === 'por_cobrar')
+          .map((c) => ({ ...c, salon: s.nombre })),
+      )
+    : [];
   const salon = visibles.find((s) => s.id === salonId) || visibles[0];
   const todas = visibles.flatMap((s) => s.mesas.filter((m) => m.activa));
   const ocupadas = todas.filter((m) => m.cuenta_id).length;
@@ -109,7 +121,7 @@ export default function Mesas() {
   }
 
   // El mesero no entra a las mesas que abrió otro
-  const ajena = (c) => esMesero && c.cuenta_id && c.mesero_id !== usuario.id;
+  const ajena = (c) => (esMesero || esBarra) && c.cuenta_id && c.mesero_id !== usuario.id;
 
   async function elegirMiSalon(s) {
     try {
@@ -140,6 +152,14 @@ export default function Mesas() {
     try {
       await api.put(`/usuarios/${m.id}/salon`, { salon_id: s.id });
       cargar();
+    } catch (e) {
+      setError(mensajeError(e));
+    }
+  }
+
+  async function imprimirPedida(c) {
+    try {
+      imprimirCuenta((await api.get(`/cuentas/${c.cuenta_id}`)).data, api);
     } catch (e) {
       setError(mensajeError(e));
     }
@@ -227,6 +247,11 @@ export default function Mesas() {
                 Reportes
               </button>
             )}
+            {esBarra && (
+              <button className="enlace ambar" onClick={() => navigate('/barra')}>
+                Barra
+              </button>
+            )}
             {puede('mesero') && (
               <button className="enlace ambar" onClick={() => navigate('/mis-propinas')}>
                 Mis propinas
@@ -299,6 +324,23 @@ export default function Mesas() {
       )}
 
       {error && <p className="error" role="alert">{error}</p>}
+      {esBarra && (
+        <section className="tarjeta" aria-label="Piden la cuenta">
+          <span className="negrita">Piden la cuenta ({porImprimir.length})</span>
+          {porImprimir.length === 0 && <p className="tenue pequeno">Ninguna mesa ha pedido la cuenta.</p>}
+          {porImprimir.map((c) => (
+            <div key={c.cuenta_id} className="fila-precio">
+              <span>
+                {c.mesa}
+                {c.nombre_cliente && ` · ${c.nombre_cliente}`} <span className="tenue pequeno">{c.salon}{c.impresa_en && ' · ya impresa'}</span>
+              </span>
+              <button className="boton borde chico" onClick={() => imprimirPedida(c)} aria-label={`Imprimir la cuenta de ${c.mesa}`}>
+                🖨 {dinero(c.total)}
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
       {turno === null && (
         <div className="aviso alerta" role="status">
           <span>La caja está cerrada: no se pueden abrir mesas.</span>

@@ -133,6 +133,11 @@ function VentasNoche({ datos, liquidados }) {
   const ventas = cobrado - propinas;
   const nomina = liquidados.reduce((t, l) => t + l.pago, 0); // sin propinas: esas no salen de la venta
   const neto = ventas - nomina;
+  // De qué se compone la nómina: cada liquidado (con su nombre) y cada otro pago o gasto de la noche
+  const detalleNomina = [
+    ...datos.meseros.filter((m) => m.liquidacion).map((m) => ({ nombre: m.nombre, pago: m.liquidacion.pago })),
+    ...datos.otros,
+  ].filter((d) => d.pago > 0);
   const alDueno = datos.metodos.filter((m) => DIRECTO_AL_DUENO.includes(m.metodo)).reduce((t, m) => t + m.monto, 0);
   const entrega = neto - alDueno; // el cajero pagó propinas, nómina y gastos con lo que recibió
   const resumen = {
@@ -179,6 +184,17 @@ function VentasNoche({ datos, liquidados }) {
         <span className="tenue">Nómina y otros gastos <span className="pequeno">(sin propinas)</span></span>
         <span>−{dinero(nomina)}</span>
       </div>
+      {detalleNomina.length > 0 && (
+        <details className="pequeno">
+          <summary className="tenue">Ver detalle ({detalleNomina.length})</summary>
+          {detalleNomina.map((d, i) => (
+            <div key={i} className="fila-precio">
+              <span className="tenue">{d.nombre}{d.motivo ? ` · ${d.motivo}` : ''}</span>
+              <span>{dinero(d.pago)}</span>
+            </div>
+          ))}
+        </details>
+      )}
       <div className="fila-precio total">
         <span>Neto de la noche</span>
         <span className={neto < 0 ? 'rojo' : 'verde'}>{dinero(neto)}</span>

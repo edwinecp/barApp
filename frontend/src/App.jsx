@@ -37,7 +37,7 @@ export default function App() {
       <Route
         path="/mesas"
         element={
-          <Protegida roles={['admin', 'cajero', 'mesero']}>
+          <Protegida roles={['admin', 'cajero', 'mesero', 'bartender']}>
             <Mesas />
           </Protegida>
         }
@@ -45,7 +45,7 @@ export default function App() {
       <Route
         path="/cuenta/:id"
         element={
-          <Protegida roles={['admin', 'cajero', 'mesero']}>
+          <Protegida roles={['admin', 'cajero', 'mesero', 'bartender']}>
             <Pedido />
           </Protegida>
         }
