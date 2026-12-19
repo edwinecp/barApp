@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { NOCHE, nocheDe, query, tx } from '../db.js';
 import { auth } from '../auth.js';
 import { httpError } from '../errores.js';
-import { pagoMesero, partirPropina } from '../liquidacion.js';
+import { pagoMesero, partirPropina, turnoDeNoche } from '../liquidacion.js';
 import { leerConfiguracion, validarPago } from './configuracion.js';
 
 const router = Router();
@@ -62,7 +62,7 @@ async function cargarNoche(noche, db = { query }) {
       [noche],
     )
   ).rows;
-  return { noche, ...turnos, meseros, otros, metodos, barra_pct: cfg.barra_pct };
+  return { noche, ...turnos, meseros, otros, metodos, barra_pct: cfg.barra_pct, turno: turnoDeNoche(noche, cfg) };
 }
 
 // Nombre escrito a mano (personas sin usuario): sin espacios de más y no vacío
@@ -79,24 +79,26 @@ router.get('/', liquidan, async (req, res) => {
   res.json(await cargarNoche(req.query.noche ? validarNoche(req.query.noche) : (await query(ultima)).rows[0].noche));
 });
 
-// POST /api/liquidaciones  { noche, usuario_id, tipo: 'porcentaje'|'fijo', valor }
+// POST /api/liquidaciones  { noche, usuario_id, tipo: 'porcentaje'|'fijo', valor, turno? }  turno: solo meseros, se suma al pago
 // Ventas y propinas las calcula el servidor y quedan congeladas.
 router.post('/', liquidan, async (req, res) => {
   const { usuario_id, tipo } = req.body ?? {};
   const noche = validarNoche(req.body?.noche);
   const valor = validarPago(tipo, req.body?.valor);
+  const turno = req.body?.turno === undefined || req.body.turno === '' ? 0 : validarPago('fijo', req.body.turno);
   await tx(async (db) => {
     const n = await cargarNoche(noche, db);
     if (!n.turnos) throw httpError(400, 'Esa noche no se abrió la caja');
     if (n.abiertos) throw httpError(400, 'Cierra la caja antes de liquidar: todavía pueden entrar ventas');
     const m = n.meseros.find((x) => x.id === Number(usuario_id));
     if (!m) throw httpError(404, 'No está en la nómina de esa noche');
+    if (turno && m.rol !== 'mesero') throw httpError(400, 'El turno es solo para meseros');
     const propina = partirPropina(m.propinas, (await leerConfiguracion(db)).fondo_pct);
     await db.query(
-      `INSERT INTO liquidaciones (noche, usuario_id, tipo, valor, ventas, propinas, fondo, pago, barra_ventas, barra_pago, creado_por)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-      [noche, m.id, tipo, valor, m.ventas, propina.mesero, propina.fondo, pagoMesero(tipo, valor, m.ventas) + m.barra_pago,
-        m.barra_ventas, m.barra_pago, req.user.id],
+      `INSERT INTO liquidaciones (noche, usuario_id, tipo, valor, ventas, propinas, fondo, pago, barra_ventas, barra_pago, turno, creado_por)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      [noche, m.id, tipo, valor, m.ventas, propina.mesero, propina.fondo, pagoMesero(tipo, valor, m.ventas) + m.barra_pago + turno,
+        m.barra_ventas, m.barra_pago, turno, req.user.id],
     );
   }).catch((e) => {
     if (e.code === '23505') throw httpError(400, 'Ya está liquidado esa noche');

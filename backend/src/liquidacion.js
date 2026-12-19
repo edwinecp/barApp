@@ -9,3 +9,7 @@ export function partirPropina(propinas, pct) {
   const fondo = Math.round((propinas * pct) / 100);
   return { mesero: propinas - fondo, fondo };
 }
+
+// Turno sugerido del mesero según el día de la noche (YYYY-MM-DD): viernes y sábado un valor, los demás días otro
+export const turnoDeNoche = (noche, { turno_finde, turno_semana }) =>
+  [5, 6].includes(new Date(`${noche}T12:00:00Z`).getUTCDay()) ? turno_finde : turno_semana;

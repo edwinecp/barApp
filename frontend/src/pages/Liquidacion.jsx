@@ -92,7 +92,8 @@ export default function Liquidacion() {
                   mesero={m}
                   config={config}
                   cerrada={!datos.abiertos}
-                  onLiquidar={(tipo, valor) => hacer(() => api.post('/liquidaciones', { noche: datos.noche, usuario_id: m.id, tipo, valor }))}
+                  turnoSugerido={datos.turno}
+                  onLiquidar={(tipo, valor, turno) => hacer(() => api.post('/liquidaciones', { noche: datos.noche, usuario_id: m.id, tipo, valor, turno }))}
                 />
               )}
             </section>
@@ -427,12 +428,18 @@ const partir = (propinas, pct) => {
   return { propinas: propinas - fondo, fondo };
 };
 
-function Desglose({ tipo, valor, ventas, propinas, fondo, pago, barra_ventas = 0, barra_pago = 0 }) {
+function Desglose({ tipo, valor, ventas, propinas, fondo, pago, barra_ventas = 0, barra_pago = 0, turno = 0 }) {
   return (
     <>
+      {turno > 0 && (
+        <div className="fila-precio">
+          <span className="tenue">Turno de la noche</span>
+          <span>{dinero(turno)}</span>
+        </div>
+      )}
       <div className="fila-precio">
         <span className="tenue">{textoPago(tipo, valor, ventas)}</span>
-        <span>{dinero(pago - barra_pago)}</span>
+        <span>{dinero(pago - barra_pago - turno)}</span>
       </div>
       {barra_pago > 0 && (
         <div className="fila-precio">
@@ -460,9 +467,13 @@ function Desglose({ tipo, valor, ventas, propinas, fondo, pago, barra_ventas = 0
   );
 }
 
-function PorLiquidar({ mesero, config, cerrada, onLiquidar }) {
+// turnoSugerido: valor por noche del mesero (vie y sáb más alto); el cajero lo puede cambiar antes de liquidar
+function PorLiquidar({ mesero, config, turnoSugerido, cerrada, onLiquidar }) {
   const [pago, setPago] = useState(() => pagoInicial(mesero, config));
+  const esMesero = mesero.rol === 'mesero';
+  const [turno, setTurno] = useState(esMesero ? String(turnoSugerido ?? 0) : '0');
   const n = Number(pago.valor) || 0;
+  const t = Number(turno) || 0;
   const porDia = POR_DIA.includes(mesero.rol);
   return (
     <>
@@ -473,6 +484,22 @@ function PorLiquidar({ mesero, config, cerrada, onLiquidar }) {
         </p>
       )}
       {porDia && <p className="tenue pequeno">Liquídalo solo si trabajó esta noche.</p>}
+      {esMesero && (
+        <div className="fila">
+          <label htmlFor={`turno-${mesero.id}`} className="crece">Turno de la noche</label>
+          <input
+            id={`turno-${mesero.id}`}
+            className="campo"
+            type="number"
+            inputMode="numeric"
+            min="0"
+            step="1000"
+            value={turno}
+            onChange={(e) => setTurno(e.target.value)}
+            placeholder="$"
+          />
+        </div>
+      )}
       <FormaDePago id={`m${mesero.id}`} soloFijo={porDia} tipo={pago.tipo} valor={pago.valor} onCambio={(tipo, valor) => setPago({ tipo, valor })} />
       <Desglose
         tipo={pago.tipo}
@@ -481,9 +508,10 @@ function PorLiquidar({ mesero, config, cerrada, onLiquidar }) {
         {...partir(mesero.propinas, config.fondo_pct)}
         barra_ventas={mesero.barra_ventas}
         barra_pago={mesero.barra_pago}
-        pago={(pago.tipo === 'porcentaje' ? Math.round((mesero.ventas * n) / 100) : n) + mesero.barra_pago}
+        turno={t}
+        pago={(pago.tipo === 'porcentaje' ? Math.round((mesero.ventas * n) / 100) : n) + mesero.barra_pago + t}
       />
-      <button className="boton principal" disabled={!cerrada || pago.valor === ''} onClick={() => onLiquidar(pago.tipo, pago.valor)}>
+      <button className="boton principal" disabled={!cerrada || pago.valor === ''} onClick={() => onLiquidar(pago.tipo, pago.valor, esMesero ? t : 0)}>
         Liquidar a {mesero.nombre}
       </button>
     </>
@@ -498,7 +526,7 @@ function Liquidado({ mesero, noche, onAnular }) {
         noche: fechaCorta(noche),
         nombre: mesero.nombre,
         cargo: (mesero.rol === 'personal' && mesero.cargo) || ROL[mesero.rol],
-        detalle: textoPago(l.tipo, l.valor, l.ventas) + (l.barra_pago > 0 ? ` + ${textoBarra(l.barra_ventas, l.barra_pago)}` : ''),
+        detalle: (l.turno > 0 ? `Turno ${dinero(l.turno)} + ` : '') + textoPago(l.tipo, l.valor, l.ventas) + (l.barra_pago > 0 ? ` + ${textoBarra(l.barra_ventas, l.barra_pago)}` : ''),
         pago: l.pago,
         propinas: l.propinas,
         fondo: l.fondo,

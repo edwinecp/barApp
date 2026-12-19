@@ -247,7 +247,9 @@ CREATE TABLE configuracion (
   cajero_valor NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (cajero_valor >= 0),
   fondo_pct NUMERIC(5,2) NOT NULL DEFAULT 15 CHECK (fondo_pct BETWEEN 0 AND 100),  -- % de las propinas al fondo del personal (018)
   barra_usuario_id INT REFERENCES usuarios(id),  -- quien gana el % de las ventas de barra (Mostrador, sin mesero) (025)
-  barra_pct NUMERIC(5,2) NOT NULL DEFAULT 2.5 CHECK (barra_pct BETWEEN 0 AND 100)
+  barra_pct NUMERIC(5,2) NOT NULL DEFAULT 2.5 CHECK (barra_pct BETWEEN 0 AND 100),
+  turno_finde NUMERIC(12,2) NOT NULL DEFAULT 50000 CHECK (turno_finde >= 0),   -- turno del mesero vie y sáb (026)
+  turno_semana NUMERIC(12,2) NOT NULL DEFAULT 40000 CHECK (turno_semana >= 0)  -- turno del mesero los demás días (026)
 );
 INSERT INTO configuracion DEFAULT VALUES;
 
@@ -265,6 +267,7 @@ CREATE TABLE liquidaciones (
   pago NUMERIC(12,2) NOT NULL,                      -- lo que da el % o el valor fijo (+ barra_pago)
   barra_ventas NUMERIC(12,2) NOT NULL DEFAULT 0,    -- venta de barra sin mesero que le tocó (025)
   barra_pago NUMERIC(12,2) NOT NULL DEFAULT 0,      -- el % de esa venta, ya sumado en pago (025)
+  turno NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (turno >= 0),  -- valor por noche del mesero, ya sumado en pago (026)
   total NUMERIC(12,2) GENERATED ALWAYS AS (pago + propinas) STORED,
   creado_por INT REFERENCES usuarios(id),
   creado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
