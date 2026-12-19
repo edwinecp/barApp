@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import api, { mensajeError } from '../api.js';
 import { useEvento } from '../tiempoReal.js';
 import { getUsuario, puede } from '../sesion.js';
@@ -48,6 +48,7 @@ export default function Liquidacion() {
   }
 
   const hoy = nocheDe(Date.now());
+  const primeroGastos = useLocation().hash === '#gastos'; // desde el menú de administración: los gastos arriba
   const liquidados = [...(datos?.meseros.filter((m) => m.liquidacion).map((m) => m.liquidacion) ?? []), ...(datos?.otros ?? [])];
 
   return (
@@ -69,6 +70,7 @@ export default function Liquidacion() {
         </div>
       )}
 
+      {primeroGastos && <Gastos hoy={hoy} onCambio={cargar} />}
       {error && <p className="error" role="alert">{error}</p>}
       {datos && !datos.turnos && <p className="aviso">Esa noche no se abrió la caja.</p>}
       {datos?.abiertos > 0 && <p className="aviso">La caja sigue abierta: ciérrala para poder liquidar.</p>}
@@ -119,7 +121,7 @@ export default function Liquidacion() {
           )}
         </>
       )}
-      <Gastos hoy={hoy} onCambio={cargar} />
+      {!primeroGastos && <Gastos hoy={hoy} onCambio={cargar} />}
     </main>
   );
 }
@@ -294,7 +296,7 @@ function Gastos({ hoy, onCambio }) {
   const campo = (k) => ({ value: g[k], onChange: (e) => setG({ ...g, [k]: e.target.value }) });
   const listo = g.fecha && g.nombre.trim() && g.motivo.trim() && Number(g.valor) > 0;
   return (
-    <section className="tarjeta" aria-label="Gastos del negocio">
+    <section id="gastos" className="tarjeta" aria-label="Gastos del negocio">
       <span className="negrita grande-texto">Gastos del negocio</span>
       <p className="tenue pequeno">Plata que sale del negocio en cualquier momento (a Julio, 4x1000, compras…). Se resta del neto del día del gasto.</p>
       <form className="formulario" onSubmit={registrar}>

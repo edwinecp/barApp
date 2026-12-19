@@ -10,6 +10,7 @@ const PANTALLAS = [
   { ruta: '/admin/inventario', nombre: 'Inventario', detalle: 'Stock, compras, mermas, ajustes e historial' },
   { ruta: '/admin/reportes', nombre: 'Reportes', detalle: 'Ventas, márgenes, meseros, caja, inventario y anulaciones' },
   { ruta: '/admin/liquidacion', nombre: 'Nómina de la noche', detalle: 'Meseros, cajero, auxiliares de barra y personal por día' },
+  { ruta: '/admin/liquidacion#gastos', nombre: 'Gastos del negocio', detalle: 'Plata que sale en cualquier momento: a quién, motivo y valor' },
   { ruta: '/admin/ajustes', nombre: 'Ajustes', detalle: 'Base fija de caja y pago de meseros y cajero' },
   { ruta: '/admin/promociones', nombre: 'Promociones', detalle: 'Happy hour: precios especiales por día y hora' },
   { ruta: '/admin/qr', nombre: 'Códigos QR', detalle: 'Menú para los clientes: un QR por mesa para imprimir' },
