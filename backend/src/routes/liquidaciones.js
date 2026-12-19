@@ -21,10 +21,11 @@ async function cargarNoche(noche, db = { query }) {
   const turnos = (
     await db.query(`SELECT count(*) AS turnos, count(*) FILTER (WHERE t.cerrado_en IS NULL) AS abiertos FROM turnos t WHERE ${NOCHE} = $1`, [noche])
   ).rows[0];
+  const cfg = await leerConfiguracion(db);
   const meseros = (
     await db.query(
       `WITH c AS (
-         SELECT c.mesero_id, p.monto - p.propina AS venta, CASE WHEN s.solo_caja THEN 0 ELSE p.propina END AS propina, c.id AS cuenta_id
+         SELECT c.mesero_id, p.monto - p.propina AS venta, CASE WHEN s.solo_caja THEN 0 ELSE p.propina END AS propina, c.id AS cuenta_id, s.solo_caja
          FROM turnos t JOIN cuentas c ON c.turno_id = t.id JOIN pagos p ON p.cuenta_id = c.id
          JOIN salones s ON s.id = c.salon_id  -- la propina de mostrador va al fondo, no a quien cobró
          WHERE ${NOCHE} = $1
@@ -33,17 +34,21 @@ async function cargarNoche(noche, db = { query }) {
        cajeros AS (SELECT DISTINCT t.cajero_id FROM turnos t WHERE ${NOCHE} = $1)
        SELECT u.id, u.nombre, u.rol, u.cargo, u.pago_dia,
               CASE WHEN u.rol = 'cajero' THEN (SELECT COALESCE(SUM(venta), 0) FROM c) ELSE COALESCE(v.ventas, 0) END AS ventas,
-              COALESCE(v.propinas, 0) AS propinas, COALESCE(v.cuentas, 0) AS cuentas, to_jsonb(l) AS liquidacion
+              COALESCE(v.propinas, 0) AS propinas, COALESCE(v.cuentas, 0) AS cuentas, to_jsonb(l) AS liquidacion,
+              -- venta de barra (Mostrador, sin mesero): su % es para quien diga la configuración
+              CASE WHEN u.id = $2 THEN (SELECT COALESCE(SUM(venta), 0) FROM c WHERE solo_caja) ELSE 0 END AS barra_ventas,
+              u.id IN (SELECT cajero_id FROM cajeros) AS abrio_caja
        FROM usuarios u
        LEFT JOIN v ON v.mesero_id = u.id
        LEFT JOIN liquidaciones l ON l.usuario_id = u.id AND l.noche = $1 AND l.anulada_en IS NULL
        WHERE v.mesero_id IS NOT NULL OR l.id IS NOT NULL
           OR (u.activo AND u.rol IN ('mesero', 'bartender', 'personal'))
           OR (u.rol = 'cajero' AND u.id IN (SELECT cajero_id FROM cajeros))
+          OR (u.id = $2 AND EXISTS (SELECT 1 FROM c WHERE solo_caja))
        ORDER BY array_position(ARRAY['mesero', 'cajero', 'bartender', 'personal', 'admin'], u.rol), ventas DESC, u.nombre`,
-      [noche],
+      [noche, cfg.barra_usuario_id],
     )
-  ).rows;
+  ).rows.map((m) => ({ ...m, barra_pago: pagoMesero('porcentaje', cfg.barra_pct, m.barra_ventas) }));
   // Pagos a quien no tiene usuario en la app (aseo, portería, DJ…): nombre y valor que anota el cajero
   const otros = (
     await db.query('SELECT * FROM liquidaciones WHERE noche = $1 AND usuario_id IS NULL AND anulada_en IS NULL ORDER BY id', [noche])
@@ -57,7 +62,7 @@ async function cargarNoche(noche, db = { query }) {
       [noche],
     )
   ).rows;
-  return { noche, ...turnos, meseros, otros, metodos };
+  return { noche, ...turnos, meseros, otros, metodos, barra_pct: cfg.barra_pct };
 }
 
 // Nombre escrito a mano (personas sin usuario): sin espacios de más y no vacío
@@ -88,9 +93,10 @@ router.post('/', liquidan, async (req, res) => {
     if (!m) throw httpError(404, 'No está en la nómina de esa noche');
     const propina = partirPropina(m.propinas, (await leerConfiguracion(db)).fondo_pct);
     await db.query(
-      `INSERT INTO liquidaciones (noche, usuario_id, tipo, valor, ventas, propinas, fondo, pago, creado_por)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [noche, m.id, tipo, valor, m.ventas, propina.mesero, propina.fondo, pagoMesero(tipo, valor, m.ventas), req.user.id],
+      `INSERT INTO liquidaciones (noche, usuario_id, tipo, valor, ventas, propinas, fondo, pago, barra_ventas, barra_pago, creado_por)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+      [noche, m.id, tipo, valor, m.ventas, propina.mesero, propina.fondo, pagoMesero(tipo, valor, m.ventas) + m.barra_pago,
+        m.barra_ventas, m.barra_pago, req.user.id],
     );
   }).catch((e) => {
     if (e.code === '23505') throw httpError(400, 'Ya está liquidado esa noche');

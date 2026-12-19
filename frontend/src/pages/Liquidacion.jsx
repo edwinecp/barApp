@@ -409,9 +409,13 @@ function Fondo({ personas }) {
 }
 
 const textoPago = (tipo, valor, ventas) => (tipo === 'porcentaje' ? `${valor || 0} % de ${dinero(ventas)}` : 'Valor fijo');
+// Comisión por las ventas de barra sin mesero (ya va sumada en pago); el % se deduce de lo congelado
+const textoBarra = (ventas, pago) => `${(Math.round((pago / ventas) * 1000) / 10).toLocaleString('es-CO')} % de barra (${dinero(ventas)})`;
 
 // Lo que se propone al liquidar, según el rol (se puede cambiar antes de liquidar)
 function pagoInicial(m, config) {
+  // Quien gana lo de barra sin haber abierto caja esa noche: solo la comisión de barra
+  if (m.rol === 'cajero' && !m.abrio_caja) return { tipo: 'fijo', valor: 0 };
   if (m.rol === 'cajero') return { tipo: config.cajero_tipo, valor: config.cajero_valor };
   if (POR_DIA.includes(m.rol)) return { tipo: 'fijo', valor: m.pago_dia ?? '' };
   return { tipo: config.liquidacion_tipo, valor: config.liquidacion_valor };
@@ -423,13 +427,19 @@ const partir = (propinas, pct) => {
   return { propinas: propinas - fondo, fondo };
 };
 
-function Desglose({ tipo, valor, ventas, propinas, fondo, pago }) {
+function Desglose({ tipo, valor, ventas, propinas, fondo, pago, barra_ventas = 0, barra_pago = 0 }) {
   return (
     <>
       <div className="fila-precio">
         <span className="tenue">{textoPago(tipo, valor, ventas)}</span>
-        <span>{dinero(pago)}</span>
+        <span>{dinero(pago - barra_pago)}</span>
       </div>
+      {barra_pago > 0 && (
+        <div className="fila-precio">
+          <span className="tenue">{textoBarra(barra_ventas, barra_pago)}</span>
+          <span>{dinero(barra_pago)}</span>
+        </div>
+      )}
       {propinas > 0 && (
         <div className="fila-precio">
           <span className="tenue">Propinas{fondo > 0 && ' (su parte)'}</span>
@@ -469,7 +479,9 @@ function PorLiquidar({ mesero, config, cerrada, onLiquidar }) {
         valor={n}
         ventas={mesero.ventas}
         {...partir(mesero.propinas, config.fondo_pct)}
-        pago={pago.tipo === 'porcentaje' ? Math.round((mesero.ventas * n) / 100) : n}
+        barra_ventas={mesero.barra_ventas}
+        barra_pago={mesero.barra_pago}
+        pago={(pago.tipo === 'porcentaje' ? Math.round((mesero.ventas * n) / 100) : n) + mesero.barra_pago}
       />
       <button className="boton principal" disabled={!cerrada || pago.valor === ''} onClick={() => onLiquidar(pago.tipo, pago.valor)}>
         Liquidar a {mesero.nombre}
@@ -486,7 +498,7 @@ function Liquidado({ mesero, noche, onAnular }) {
         noche: fechaCorta(noche),
         nombre: mesero.nombre,
         cargo: (mesero.rol === 'personal' && mesero.cargo) || ROL[mesero.rol],
-        detalle: textoPago(l.tipo, l.valor, l.ventas),
+        detalle: textoPago(l.tipo, l.valor, l.ventas) + (l.barra_pago > 0 ? ` + ${textoBarra(l.barra_ventas, l.barra_pago)}` : ''),
         pago: l.pago,
         propinas: l.propinas,
         fondo: l.fondo,
@@ -497,7 +509,7 @@ function Liquidado({ mesero, noche, onAnular }) {
   return (
     <>
       <Desglose {...l} />
-      {(l.ventas !== mesero.ventas || l.propinas + l.fondo !== mesero.propinas) && (
+      {(l.ventas !== mesero.ventas || l.barra_ventas !== mesero.barra_ventas || l.propinas + l.fondo !== mesero.propinas) && (
         <p className="aviso pequeno">Hubo cobros después de liquidar. Anúlala y vuelve a liquidar para incluirlos.</p>
       )}
       <div className="fila-precio">

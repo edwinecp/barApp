@@ -245,7 +245,9 @@ CREATE TABLE configuracion (
   liquidacion_valor NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (liquidacion_valor >= 0),
   cajero_tipo TEXT NOT NULL DEFAULT 'fijo' CHECK (cajero_tipo IN ('porcentaje', 'fijo')),  -- 016
   cajero_valor NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (cajero_valor >= 0),
-  fondo_pct NUMERIC(5,2) NOT NULL DEFAULT 15 CHECK (fondo_pct BETWEEN 0 AND 100)  -- % de las propinas al fondo del personal (018)
+  fondo_pct NUMERIC(5,2) NOT NULL DEFAULT 15 CHECK (fondo_pct BETWEEN 0 AND 100),  -- % de las propinas al fondo del personal (018)
+  barra_usuario_id INT REFERENCES usuarios(id),  -- quien gana el % de las ventas de barra (Mostrador, sin mesero) (025)
+  barra_pct NUMERIC(5,2) NOT NULL DEFAULT 2.5 CHECK (barra_pct BETWEEN 0 AND 100)
 );
 INSERT INTO configuracion DEFAULT VALUES;
 
@@ -260,7 +262,9 @@ CREATE TABLE liquidaciones (
   ventas NUMERIC(12,2) NOT NULL,                    -- congeladas al liquidar
   propinas NUMERIC(12,2) NOT NULL,                  -- la parte del mesero (sin lo del fondo, 018)
   fondo NUMERIC(12,2) NOT NULL DEFAULT 0,           -- lo de sus propinas que quedó para el fondo del personal (018)
-  pago NUMERIC(12,2) NOT NULL,                      -- lo que da el % o el valor fijo
+  pago NUMERIC(12,2) NOT NULL,                      -- lo que da el % o el valor fijo (+ barra_pago)
+  barra_ventas NUMERIC(12,2) NOT NULL DEFAULT 0,    -- venta de barra sin mesero que le tocó (025)
+  barra_pago NUMERIC(12,2) NOT NULL DEFAULT 0,      -- el % de esa venta, ya sumado en pago (025)
   total NUMERIC(12,2) GENERATED ALWAYS AS (pago + propinas) STORED,
   creado_por INT REFERENCES usuarios(id),
   creado_en TIMESTAMPTZ NOT NULL DEFAULT now(),

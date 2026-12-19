@@ -7,7 +7,7 @@ const router = Router();
 export const TIPOS_LIQUIDACION = ['porcentaje', 'fijo'];
 
 export const leerConfiguracion = async (db = { query }) =>
-  (await db.query('SELECT base_fija, liquidacion_tipo, liquidacion_valor, cajero_tipo, cajero_valor, fondo_pct FROM configuracion')).rows[0];
+  (await db.query('SELECT base_fija, liquidacion_tipo, liquidacion_valor, cajero_tipo, cajero_valor, fondo_pct, barra_usuario_id, barra_pct FROM configuracion')).rows[0];
 
 // Forma de pago válida: % entre 0 y 100, o pesos ≥ 0. Devuelve el valor como número.
 export function validarPago(tipo, valor) {
