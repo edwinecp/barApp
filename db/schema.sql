@@ -259,6 +259,7 @@ CREATE TABLE liquidaciones (
   noche DATE NOT NULL,
   usuario_id INT REFERENCES usuarios(id),
   nombre TEXT,                                      -- quien no tiene usuario en la app (aseo, DJ…) (024)
+  motivo TEXT,                                      -- gasto del negocio: para qué salió la plata (027)
   tipo TEXT NOT NULL CHECK (tipo IN ('porcentaje', 'fijo')),
   valor NUMERIC(12,2) NOT NULL CHECK (valor >= 0),  -- el % o los pesos
   ventas NUMERIC(12,2) NOT NULL,                    -- congeladas al liquidar

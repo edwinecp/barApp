@@ -119,6 +119,7 @@ export default function Liquidacion() {
           )}
         </>
       )}
+      <Gastos hoy={hoy} onCambio={cargar} />
     </main>
   );
 }
@@ -241,6 +242,98 @@ function Otros({ noche, otros, cerrada, onPagar, onAnular }) {
           Pagar{nombre.trim() ? ` a ${nombre.trim()}` : ''}
         </button>
       </form>
+    </section>
+  );
+}
+
+// Gastos del negocio: plata que sale en cualquier momento (préstamos, 4x1000, compras…). No depende de que la caja
+// esté cerrada ni de que ese día se haya abierto. Entra en el neto del día del gasto.
+const cuando = (ts) => new Date(ts).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Bogota' });
+function Gastos({ hoy, onCambio }) {
+  const vacio = { fecha: hoy, nombre: '', motivo: '', valor: '' };
+  const [gastos, setGastos] = useState([]);
+  const [g, setG] = useState(vacio);
+  const [error, setError] = useState('');
+
+  const cargar = useCallback(async () => {
+    try {
+      setGastos((await api.get('/liquidaciones/gastos')).data);
+    } catch (e) {
+      setError(mensajeError(e));
+    }
+  }, []);
+  useEffect(() => {
+    cargar();
+  }, [cargar]);
+
+  async function registrar(e) {
+    e.preventDefault();
+    if (!window.confirm(`¿Registrar gasto de ${dinero(g.valor)} a ${g.nombre.trim()}?`)) return;
+    try {
+      setGastos((await api.post('/liquidaciones/gasto', g)).data);
+      setG(vacio);
+      setError('');
+      onCambio();
+    } catch (e) {
+      setError(mensajeError(e));
+    }
+  }
+
+  async function anular(x) {
+    const motivo = window.prompt(`¿Por qué se anula el gasto de ${dinero(x.pago)} a ${x.nombre}?`);
+    if (!motivo?.trim()) return;
+    try {
+      await api.post(`/liquidaciones/${x.id}/anular`, { motivo });
+      await cargar();
+      onCambio();
+    } catch (e) {
+      setError(mensajeError(e));
+    }
+  }
+
+  const campo = (k) => ({ value: g[k], onChange: (e) => setG({ ...g, [k]: e.target.value }) });
+  const listo = g.fecha && g.nombre.trim() && g.motivo.trim() && Number(g.valor) > 0;
+  return (
+    <section className="tarjeta" aria-label="Gastos del negocio">
+      <span className="negrita grande-texto">Gastos del negocio</span>
+      <p className="tenue pequeno">Plata que sale del negocio en cualquier momento (a Julio, 4x1000, compras…). Se resta del neto del día del gasto.</p>
+      <form className="formulario" onSubmit={registrar}>
+        <label htmlFor="gasto-fecha">Día del gasto</label>
+        <input id="gasto-fecha" className="campo" type="date" max={hoy} {...campo('fecha')} />
+        <label htmlFor="gasto-nombre">A quién</label>
+        <input id="gasto-nombre" className="campo" maxLength={60} placeholder="Ej. Julio, Banco" {...campo('nombre')} />
+        <label htmlFor="gasto-motivo">Motivo</label>
+        <input id="gasto-motivo" className="campo" maxLength={200} placeholder="Ej. Préstamo, 4x1000 de la semana" {...campo('motivo')} />
+        <label htmlFor="gasto-valor">Valor</label>
+        <input id="gasto-valor" className="campo" type="number" min="1" inputMode="numeric" placeholder="$" {...campo('valor')} />
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="boton principal" disabled={!listo}>Registrar gasto</button>
+      </form>
+      {gastos.length > 0 && <p className="tenue pequeno">Últimos gastos</p>}
+      {gastos.map((x) => (
+        <div key={x.id} className="fila-precio renglon">
+          <span>
+            <span className="negrita">{x.nombre}</span> · {x.motivo}
+            <br />
+            <span className="tenue pequeno">
+              Día {fechaCorta(x.noche)} · anotado {cuando(x.creado_en)} por {x.registro}
+            </span>
+            <br />
+            <button type="button" className="enlace" onClick={() => anular(x)}>Anular</button>{' '}
+            <button
+              type="button"
+              className="enlace"
+              aria-label={`Imprimir comprobante del gasto a ${x.nombre}`}
+              onClick={() =>
+                imprimir(comprobanteNomina({ titulo: 'COMPROBANTE DE GASTO', noche: fechaCorta(x.noche), nombre: x.nombre, detalle: x.motivo, pago: x.pago, total: x.pago, quien: getUsuario()?.nombre }))
+              }
+            >
+              🖨
+            </button>
+          </span>
+          <span className="negrita">{dinero(x.pago)}</span>
+        </div>
+      ))}
     </section>
   );
 }

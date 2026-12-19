@@ -126,6 +126,36 @@ router.post('/otro', liquidan, async (req, res) => {
   res.status(201).json(await cargarNoche(noche));
 });
 
+// Gastos del negocio: plata que sale en cualquier momento (préstamos, 4x1000, compras…), aunque la caja esté abierta
+// o ese día no se haya abierto. Va a la noche de la fecha del gasto, así entra en su neto. creado_en = fecha y hora del registro.
+const GASTOS = `SELECT l.id, l.noche, l.nombre, l.motivo, l.pago, l.creado_en, u.nombre AS registro
+                FROM liquidaciones l LEFT JOIN usuarios u ON u.id = l.creado_por
+                WHERE l.motivo IS NOT NULL AND l.anulada_en IS NULL ORDER BY l.creado_en DESC LIMIT 30`;
+
+// GET /api/liquidaciones/gastos → los últimos 30
+router.get('/gastos', liquidan, async (req, res) => {
+  res.json((await query(GASTOS)).rows);
+});
+
+// POST /api/liquidaciones/gasto  { fecha: YYYY-MM-DD, nombre: a quién, motivo, valor }
+router.post('/gasto', liquidan, async (req, res) => {
+  const fecha = validarNoche(req.body?.fecha);
+  const nombre = leerNombre(req.body?.nombre);
+  const motivo = String(req.body?.motivo ?? '').trim();
+  if (!motivo) throw httpError(400, 'Escribe el motivo del gasto');
+  if (motivo.length > 200) throw httpError(400, 'El motivo es muy largo');
+  const valor = validarPago('fijo', req.body?.valor);
+  if (!(valor > 0)) throw httpError(400, 'Escribe el valor del gasto');
+  const { hoy } = (await query(`SELECT ${nocheDe('now()')}::text AS hoy`)).rows[0];
+  if (fecha > hoy) throw httpError(400, 'La fecha del gasto no puede ser futura');
+  await query(
+    `INSERT INTO liquidaciones (noche, nombre, motivo, tipo, valor, ventas, propinas, fondo, pago, creado_por)
+     VALUES ($1, $2, $3, 'fijo', $4, 0, 0, 0, $4, $5)`,
+    [fecha, nombre, motivo, valor, req.user.id],
+  );
+  res.status(201).json((await query(GASTOS)).rows);
+});
+
 // POST /api/liquidaciones/:id/anular  { motivo } → se puede volver a liquidar
 router.post('/:id/anular', liquidan, async (req, res) => {
   const motivo = req.body?.motivo?.trim();
