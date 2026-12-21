@@ -152,7 +152,7 @@ function PedidoCuenta() {
   async function pedirCuenta() {
     try {
       await api.post(`/cuentas/${id}/pedir-cuenta`);
-      navigate(puede('admin', 'cajero') ? `/cobro/${id}` : '/mesas');
+      navigate(puede('admin', 'cajero', 'bartender') ? `/cobro/${id}` : '/mesas');
     } catch (e) {
       setError(mensajeError(e));
     }
@@ -369,7 +369,7 @@ function PedidoCuenta() {
         {!cerrada && (
           <div className="fila">
             <button className="boton borde" onClick={pedirCuenta} disabled={nuevos.length > 0 || cuenta.total <= 0}>
-              {puede('admin', 'cajero') ? 'Cobrar' : 'Pedir cuenta'}
+              {puede('admin', 'cajero', 'bartender') ? 'Cobrar' : 'Pedir cuenta'}
             </button>
             <button className="boton principal crece" onClick={enviar} disabled={!nuevos.length || enviando}>
               {enviando ? 'Enviando…' : `Enviar a barra · ${dinero(totalNuevos)}`}

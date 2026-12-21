@@ -455,7 +455,8 @@ router.post('/:id/trasladar', atienden, async (req, res) => {
 
 // POST /api/cuentas/:id/pagar  { pagos: [{ metodo, monto }], propina }
 // La suma de los pagos debe ser igual al total de la cuenta + la propina
-router.post('/:id/pagar', cobran, async (req, res) => {
+// El auxiliar de barra también cobra: las cuentas ya pedidas (de cualquier salón) y las suyas del Mostrador
+router.post('/:id/pagar', auth(['admin', 'cajero', 'bartender']), async (req, res) => {
   const pagos = Array.isArray(req.body?.pagos) ? req.body.pagos : [];
   // La propina es lo que de verdad dio el cliente: hay que decirla siempre, aunque sea 0
   const propina = Math.round(Number(req.body?.propina ?? NaN));
@@ -468,7 +469,10 @@ router.post('/:id/pagar', cobran, async (req, res) => {
 
   let quedan = [];
   await tx(async (db) => {
-    await cuentaAbierta(db, req.params.id, req.user);
+    const abierta = await cuentaAbierta(db, req.params.id);
+    if (req.user.rol === 'bartender' && abierta.estado !== 'por_cobrar' && abierta.mesero_id !== req.user.id) {
+      throw httpError(403, 'Esta mesa todavía no ha pedido la cuenta');
+    }
     const cuenta = await cargarCuenta(req.params.id, db); // mismo cálculo de total y descuento que ve la cajera
     if (!cuenta.items.some((i) => i.estado !== 'anulado')) throw httpError(400, 'La cuenta no tiene consumos');
     // Los demás de la mesa se pueden cobrar antes o después, en el orden que sea

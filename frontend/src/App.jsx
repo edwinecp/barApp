@@ -53,7 +53,7 @@ export default function App() {
       <Route
         path="/cobro/:id"
         element={
-          <Protegida roles={['admin', 'cajero']}>
+          <Protegida roles={['admin', 'cajero', 'bartender']}>
             <Cobro />
           </Protegida>
         }

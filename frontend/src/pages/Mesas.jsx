@@ -110,7 +110,7 @@ export default function Mesas() {
   }
 
   function irACuenta(cuentaId, estado) {
-    if (estado === 'por_cobrar' && puede('admin', 'cajero')) navigate(`/cobro/${cuentaId}`);
+    if (estado === 'por_cobrar' && puede('admin', 'cajero', 'bartender')) navigate(`/cobro/${cuentaId}`);
     else navigate(`/cuenta/${cuentaId}`);
   }
 
@@ -334,9 +334,14 @@ export default function Mesas() {
                 {c.mesa}
                 {c.nombre_cliente && ` · ${c.nombre_cliente}`} <span className="tenue pequeno">{c.salon}{c.impresa_en && ' · ya impresa'}</span>
               </span>
-              <button className="boton borde chico" onClick={() => imprimirPedida(c)} aria-label={`Imprimir la cuenta de ${c.mesa}`}>
-                🖨 {dinero(c.total)}
-              </button>
+              <span className="fila">
+                <button className="boton borde chico" onClick={() => imprimirPedida(c)} aria-label={`Imprimir la cuenta de ${c.mesa}`}>
+                  🖨
+                </button>
+                <button className="boton principal chico" onClick={() => navigate(`/cobro/${c.cuenta_id}`)}>
+                  Cobrar {dinero(c.total)}
+                </button>
+              </span>
             </div>
           ))}
         </section>
