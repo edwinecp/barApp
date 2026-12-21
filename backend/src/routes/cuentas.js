@@ -8,8 +8,8 @@ const router = Router();
 const ABIERTAS = ['abierta', 'por_cobrar'];
 const METODOS = ['efectivo', 'tarjeta', 'nequi', 'daviplata', 'transferencia'];
 const atienden = auth(['admin', 'cajero', 'mesero', 'bartender']);
-// Mesero y auxiliar de barra solo tocan sus propias cuentas y no las cambian después de pedida la cuenta
-const LIMITADOS = ['mesero', 'bartender'];
+// El mesero solo toca sus propias cuentas y no las cambia después de pedida la cuenta
+const LIMITADOS = ['mesero'];
 const cobran = auth(['admin', 'cajero']);
 
 // Trae una cuenta con sus ítems, pagos y total
@@ -171,9 +171,8 @@ async function venderLinea(db, { cuenta, producto, cantidad, precio, promoId, no
   );
 }
 
-// El mesero trabaja en el salón que eligió al entrar (y los que caja le sume); el auxiliar de barra, solo en Mostrador
-function soloSuSalon(usuario, { salon_id: salonId, solo_caja }) {
-  if (usuario.rol === 'bartender' && !solo_caja) throw httpError(403, 'Desde la barra solo se vende en el Mostrador');
+// El mesero trabaja en el salón que eligió al entrar (y los que caja le sume)
+function soloSuSalon(usuario, { salon_id: salonId }) {
   if (usuario.rol !== 'mesero') return;
   if (!usuario.salon_id) throw httpError(400, 'Elige primero el salón donde trabajas');
   if (!usuario.salones.includes(salonId)) throw httpError(403, 'Esa mesa es de otro salón');
@@ -268,6 +267,7 @@ router.post('/:id/impresa', auth(['admin', 'cajero', 'bartender']), async (req, 
 // POST /api/cuentas/:id/items/:itemId/anular  { motivo, cantidad? }
 // cantidad: cuántas unidades de la línea se anulan (por defecto todas). Queda registrado quién y por qué (Reportes).
 router.post('/:id/items/:itemId/anular', atienden, async (req, res) => {
+  if (req.user.rol === 'bartender') throw httpError(403, 'El auxiliar de barra no anula productos: pídeselo a caja');
   const motivo = req.body?.motivo?.trim();
   if (!motivo) throw httpError(400, 'Escribe el motivo de la anulación');
   await tx(async (db) => {
@@ -455,7 +455,6 @@ router.post('/:id/trasladar', atienden, async (req, res) => {
 
 // POST /api/cuentas/:id/pagar  { pagos: [{ metodo, monto }], propina }
 // La suma de los pagos debe ser igual al total de la cuenta + la propina
-// El auxiliar de barra también cobra: las cuentas ya pedidas (de cualquier salón) y las suyas del Mostrador
 router.post('/:id/pagar', auth(['admin', 'cajero', 'bartender']), async (req, res) => {
   const pagos = Array.isArray(req.body?.pagos) ? req.body.pagos : [];
   // La propina es lo que de verdad dio el cliente: hay que decirla siempre, aunque sea 0
@@ -469,10 +468,7 @@ router.post('/:id/pagar', auth(['admin', 'cajero', 'bartender']), async (req, re
 
   let quedan = [];
   await tx(async (db) => {
-    const abierta = await cuentaAbierta(db, req.params.id);
-    if (req.user.rol === 'bartender' && abierta.estado !== 'por_cobrar' && abierta.mesero_id !== req.user.id) {
-      throw httpError(403, 'Esta mesa todavía no ha pedido la cuenta');
-    }
+    await cuentaAbierta(db, req.params.id);
     const cuenta = await cargarCuenta(req.params.id, db); // mismo cálculo de total y descuento que ve la cajera
     if (!cuenta.items.some((i) => i.estado !== 'anulado')) throw httpError(400, 'La cuenta no tiene consumos');
     // Los demás de la mesa se pueden cobrar antes o después, en el orden que sea

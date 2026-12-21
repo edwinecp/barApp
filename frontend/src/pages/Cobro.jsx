@@ -156,12 +156,12 @@ export default function Cobro() {
   const destino = cuenta.mesa_nombre ? [`Mesa ${cuenta.mesa_nombre}`, cuenta.nombre_cliente].filter(Boolean).join(' · ') : cuenta.nombre_cliente;
   const items = cuenta.items.filter((i) => i.estado !== 'anulado');
   const cerrada = !['abierta', 'por_cobrar'].includes(cuenta.estado);
-  const soloCobra = getUsuario()?.rol === 'bartender'; // auxiliar de barra: recibe el pago, nada más
+  const noAnula = getUsuario()?.rol === 'bartender'; // el auxiliar de barra hace todo lo de caja menos anular productos
 
   return (
     <main className="pantalla">
       <header className="encabezado">
-        <button className="redondo" aria-label="Volver" onClick={() => navigate(soloCobra ? '/mesas' : `/cuenta/${id}`)}>
+        <button className="redondo" aria-label="Volver" onClick={() => navigate(`/cuenta/${id}`)}>
           ‹
         </button>
         <div className="crece">
@@ -178,7 +178,7 @@ export default function Cobro() {
 
       {error && <p className="error" role="alert">{error}</p>}
       {cerrada && <p className="aviso">Esta cuenta ya está cerrada ({cuenta.estado}).</p>}
-      {cuenta.estado === 'por_cobrar' && <Reabrir cuenta={cuenta} alReabrir={() => navigate(soloCobra ? '/mesas' : `/cuenta/${id}`, { replace: true })} />}
+      {cuenta.estado === 'por_cobrar' && <Reabrir cuenta={cuenta} alReabrir={() => navigate(`/cuenta/${id}`, { replace: true })} />}
 
       <section className="tarjeta">
         {items.map((i) => (
@@ -202,12 +202,12 @@ export default function Cobro() {
               <span className="fila">
                 {i.precio_unit === 0 && i.precio_lista > 0 && <s className="tenue pequeno">{dinero(i.cantidad * i.precio_lista)}</s>}
                 {dinero(i.cantidad * i.precio_unit)}
-                {!cerrada && !soloCobra && i.precio_unit > 0 && (
+                {!cerrada && i.precio_unit > 0 && (
                   <button className="enlace" aria-label={`Cortesía: ${i.nombre}`} title="Dar de cortesía" onClick={() => cortesia(i)}>
                     🎁
                   </button>
                 )}
-                {!cerrada && !soloCobra && (
+                {!cerrada && !noAnula && (
                   <button className="boton borde chico rojo" aria-label={`Anular ${i.nombre}`} onClick={() => anular(i)}>
                     Anular
                   </button>
@@ -235,7 +235,7 @@ export default function Cobro() {
           <div className="fila-precio ambar">
             <span>
               Descuento {cuenta.descuento_tipo === 'porcentaje' && `${cuenta.descuento_valor}% `}· {cuenta.descuento_motivo}
-              {!cerrada && !soloCobra && (
+              {!cerrada && (
                 <button className="enlace" onClick={quitarDescuento}>
                   Quitar
                 </button>
@@ -244,7 +244,7 @@ export default function Cobro() {
             <span>−{dinero(cuenta.descuento)}</span>
           </div>
         )}
-        {!cerrada && !soloCobra && !cuenta.descuento && !descuento && (
+        {!cerrada && !cuenta.descuento && !descuento && (
           <button className="enlace izquierda" onClick={() => setDescuento({ tipo: 'porcentaje', valor: '', motivo: '' })}>
             + Descuento a la cuenta
           </button>
@@ -337,11 +337,9 @@ export default function Cobro() {
                 ÷ {n}
               </button>
             ))}
-            {!soloCobra && (
-              <button className="chip" onClick={() => setAparte(aparte ? null : {})} aria-pressed={Boolean(aparte)}>
-                Por productos
-              </button>
-            )}
+            <button className="chip" onClick={() => setAparte(aparte ? null : {})} aria-pressed={Boolean(aparte)}>
+              Por productos
+            </button>
           </div>
           <h2 className="subtitulo">MEDIO DE PAGO</h2>
           <div className="metodos">

@@ -183,7 +183,7 @@ router.get('/', auth(['admin', 'cajero']), async (req, res) => {
   if (!fecha.test(desde ?? '') || !fecha.test(hasta ?? '')) throw httpError(400, 'Elige el rango de fechas');
   if (desde > hasta) throw httpError(400, 'La fecha inicial es posterior a la final');
 
-  const params = [desde, hasta, req.user.rol === 'cajero' ? req.user.id : null];
+  const params = [desde, hasta, ['cajero', 'bartender'].includes(req.user.rol) ? req.user.id : null];
   const nombres = Object.keys(CONSULTAS);
   const resultados = await Promise.all(nombres.map((n) => query(`${BASE} ${CONSULTAS[n]}`, params)));
   res.json(Object.fromEntries(nombres.map((n, i) => [n, resultados[i].rows])));

@@ -1,5 +1,5 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { getUsuario, inicioPara } from './sesion.js';
+import { getUsuario, inicioPara, tieneRol } from './sesion.js';
 import Login from './pages/Login.jsx';
 import Mesas from './pages/Mesas.jsx';
 import Pedido from './pages/Pedido.jsx';
@@ -24,7 +24,7 @@ import Ajustes from './pages/Ajustes.jsx';
 function Protegida({ roles, children }) {
   const usuario = getUsuario();
   if (!usuario) return <Navigate to="/login" replace />;
-  if (roles && !roles.includes(usuario.rol)) return <Navigate to={inicioPara(usuario.rol)} replace />;
+  if (roles && !tieneRol(usuario.rol, roles)) return <Navigate to={inicioPara(usuario.rol)} replace />;
   return children;
 }
 

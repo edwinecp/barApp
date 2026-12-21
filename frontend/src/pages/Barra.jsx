@@ -73,7 +73,7 @@ export default function Barra() {
         {usuario?.rol === 'bartender' ? (
           <>
             <button className="boton borde" onClick={() => navigate('/mesas')}>
-              Mostrador y cuentas
+              Mesas y caja
             </button>
             <button className="boton borde" onClick={salir}>
               Salir

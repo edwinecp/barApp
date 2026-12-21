@@ -17,6 +17,8 @@ export function cerrarSesion() {
   localStorage.removeItem('usuario');
 }
 
-export const puede = (...roles) => roles.includes(getUsuario()?.rol);
+// El auxiliar de barra puede todo lo del cajero, menos anular productos (ver puedeAnular)
+export const tieneRol = (rol, roles) => roles.includes(rol) || (rol === 'bartender' && roles.includes('cajero'));
+export const puede = (...roles) => tieneRol(getUsuario()?.rol, roles);
 
 export const inicioPara = (rol) => (rol === 'bartender' ? '/barra' : '/mesas');

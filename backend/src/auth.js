@@ -41,12 +41,15 @@ export async function usuarioDe(token) {
   return rows[0];
 }
 
+// El auxiliar de barra puede todo lo del cajero (menos anular productos: lo bloquea esa ruta)
+export const tieneRol = (rol, roles) => roles.includes(rol) || (rol === 'bartender' && roles.includes('cajero'));
+
 // Middleware: exige sesión válida y, opcionalmente, uno de los roles indicados
 export function auth(roles) {
   return async (req, res, next) => {
     const header = req.headers.authorization || '';
     req.user = await usuarioDe(header.startsWith('Bearer ') ? header.slice(7) : null);
-    if (roles && !roles.includes(req.user.rol)) throw httpError(403, 'No tienes permiso para esta acción');
+    if (roles && !tieneRol(req.user.rol, roles)) throw httpError(403, 'No tienes permiso para esta acción');
     next();
   };
 }
