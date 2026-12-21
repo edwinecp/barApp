@@ -70,7 +70,46 @@ export default function Turno() {
         </>
       )}
       {!cierre && !contando && resumen && <Abierto resumen={resumen} baseFija={baseFija} onCerrado={(c) => { setCierre(c); cargar(); }} />}
+      {!cierre && !contando && resumen && !puede('bartender') && <Cobradas />}
     </main>
+  );
+}
+
+// Cuentas ya pagadas en esta caja: de aquí se entra a hacer una devolución (solo caja y admin)
+function Cobradas() {
+  const [cuentas, setCuentas] = useState([]);
+  const [error, setError] = useState('');
+  const navigate = useNavigate();
+  const cargar = useCallback(async () => {
+    try {
+      setCuentas((await api.get('/turnos/actual/cobradas')).data);
+    } catch (e) {
+      setError(mensajeError(e));
+    }
+  }, []);
+  useEffect(() => {
+    cargar();
+  }, [cargar]);
+  useEvento('mesas:update', cargar);
+
+  return (
+    <details className="tarjeta">
+      <summary className="negrita">Cuentas cobradas ({cuentas.length}) · devoluciones</summary>
+      <p className="tenue pequeno">Si el cliente devuelve algo que ya pagó (sellado), entra a su cuenta y toca Devolver en ese producto.</p>
+      {error && <p className="error" role="alert">{error}</p>}
+      {cuentas.map((c) => (
+        <button key={c.id} className="fila-precio enlace-fila" onClick={() => navigate(`/cobro/${c.id}`)}>
+          <span>
+            {[c.mesa, c.nombre_cliente].filter(Boolean).join(' · ') || `Cuenta ${c.id}`}{' '}
+            <span className="tenue pequeno">
+              {new Date(c.cerrada_en).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })} · {c.mesero ?? '—'}
+              {c.con_devolucion && ' · con devolución'}
+            </span>
+          </span>
+          <span>{dinero(c.total)}</span>
+        </button>
+      ))}
+    </details>
   );
 }
 

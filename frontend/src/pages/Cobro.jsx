@@ -19,6 +19,7 @@ export default function Cobro() {
   const [cobrando, setCobrando] = useState(false);
   const [descuento, setDescuento] = useState(null); // formulario abierto: { tipo, valor, motivo }
   const [aparte, setAparte] = useState(null); // dividiendo por productos: { [item_id]: cantidad }
+  const [devolucion, setDevolucion] = useState(null); // cuenta pagada: { item, cantidad, metodo, motivo }
 
   const cargar = useCallback(async () => {
     try {
@@ -66,6 +67,21 @@ export default function Cobro() {
 
   function quitarPago(i) {
     setPagos((prev) => prev.filter((_, j) => j !== i));
+  }
+
+  // Devuelven algo ya pagado (sellado): vuelve al inventario y la plata sale de la caja
+  async function devolver(e) {
+    e.preventDefault();
+    const { item, cantidad, metodo, motivo } = devolucion;
+    const valor = Number(cantidad) * item.precio_unit;
+    if (!window.confirm(`¿Devolver ${cantidad} × ${item.nombre} y entregarle ${dinero(valor)} por ${nombreMetodo[metodo]}? Vuelve al inventario.`)) return;
+    try {
+      setCuenta((await api.post(`/cuentas/${id}/items/${item.id}/devolver`, { cantidad: Number(cantidad), metodo, motivo })).data);
+      setDevolucion(null);
+      setError('');
+    } catch (err) {
+      setError(mensajeError(err));
+    }
   }
 
   async function anular(item) {
@@ -157,6 +173,7 @@ export default function Cobro() {
   const items = cuenta.items.filter((i) => i.estado !== 'anulado');
   const cerrada = !['abierta', 'por_cobrar'].includes(cuenta.estado);
   const noAnula = getUsuario()?.rol === 'bartender'; // el auxiliar de barra hace todo lo de caja menos anular productos
+  const devuelve = cuenta.estado === 'pagada' && !noAnula; // devoluciones: solo caja y admin
 
   return (
     <main className="pantalla">
@@ -188,6 +205,11 @@ export default function Cobro() {
               {i.cortesia_motivo && <span className="ambar pequeno"> · cortesía: {i.cortesia_motivo}</span>}
               {!i.cortesia_motivo && i.nota && <span className="tenue pequeno"> · {i.nota}</span>}
             </span>
+            {devuelve && i.precio_unit > 0 && (
+              <button className="boton borde chico" onClick={() => setDevolucion({ item: i, cantidad: '1', metodo: cuenta.pagos[0]?.metodo ?? 'efectivo', motivo: '' })}>
+                Devolver
+              </button>
+            )}
             {aparte ? (
               <span className="fila" role="group" aria-label={`Cuántos ${i.nombre} pasan a la cuenta aparte`}>
                 <button className="cantidad" aria-label="Uno menos" onClick={() => setAparte({ ...aparte, [i.id]: Math.max((aparte[i.id] ?? 0) - 1, 0) })}>
@@ -226,6 +248,39 @@ export default function Cobro() {
             <button className="enlace" onClick={() => setAparte(null)}>Cancelar</button>
           </div>
         )}
+        {devolucion && (
+          <form className="formulario" onSubmit={devolver} aria-label="Devolución">
+            <span className="negrita">Devolver {devolucion.item.nombre}</span>
+            <div className="fila">
+              {devolucion.item.cantidad > 1 && (
+                <>
+                  <label htmlFor="dev-cantidad">Cuántos</label>
+                  <input id="dev-cantidad" className="campo numero" type="number" min="1" max={devolucion.item.cantidad} inputMode="numeric"
+                    value={devolucion.cantidad} onChange={(e) => setDevolucion({ ...devolucion, cantidad: e.target.value })} />
+                </>
+              )}
+              <label className="oculto" htmlFor="dev-metodo">Cómo se le devuelve la plata</label>
+              <select id="dev-metodo" className="campo" value={devolucion.metodo} onChange={(e) => setDevolucion({ ...devolucion, metodo: e.target.value })}>
+                {METODOS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
+              </select>
+            </div>
+            <label className="oculto" htmlFor="dev-motivo">Motivo</label>
+            <input id="dev-motivo" className="campo" placeholder="Motivo (la devolvieron sellada…)" value={devolucion.motivo}
+              onChange={(e) => setDevolucion({ ...devolucion, motivo: e.target.value })} />
+            <div className="fila">
+              <button className="boton principal chico" disabled={!devolucion.motivo.trim() || !(Number(devolucion.cantidad) >= 1) || Number(devolucion.cantidad) > devolucion.item.cantidad}>
+                Devolver {dinero(Number(devolucion.cantidad) * devolucion.item.precio_unit)}
+              </button>
+              <button type="button" className="enlace" onClick={() => setDevolucion(null)}>Cancelar</button>
+            </div>
+          </form>
+        )}
+        {cuenta.pagos.filter((p) => p.monto < 0).map((p, k) => (
+          <div key={k} className="fila-precio ambar pequeno">
+            <span>Devuelto por {nombreMetodo[p.metodo]}</span>
+            <span>{dinero(p.monto)}</span>
+          </div>
+        ))}
         <hr />
         <div className="fila-precio tenue">
           <span>Consumo</span>

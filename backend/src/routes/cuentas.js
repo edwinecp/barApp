@@ -288,15 +288,7 @@ router.post('/:id/items/:itemId/anular', atienden, async (req, res) => {
       `UPDATE pedido_items SET estado = 'anulado', motivo_anulacion = $1, anulado_por = $3, anulado_en = now() WHERE id = $2`,
       [motivo, itemId, req.user.id],
     );
-    // Devolver al stock exactamente lo que descontó la venta (aunque la receta haya cambiado después)
-    await db.query(
-      `WITH v AS (SELECT insumo_id, -SUM(cantidad) AS total FROM movimientos_inv
-                  WHERE tipo = 'venta' AND referencia_id = $1 GROUP BY insumo_id),
-            m AS (INSERT INTO movimientos_inv (insumo_id, tipo, cantidad, referencia_id, usuario_id, motivo)
-                  SELECT insumo_id, 'anulacion', total, $1, $2, $3 FROM v)
-       UPDATE insumos i SET stock_actual = i.stock_actual + v.total FROM v WHERE i.id = v.insumo_id`,
-      [itemId, req.user.id, motivo],
-    );
+    await reponerStock(db, itemId, req.user.id, motivo);
     // Si no quedó nada, la cuenta se cierra y la mesa vuelve a estar libre
     await db.query(
       `UPDATE cuentas SET estado = 'anulada', cerrada_en = now()
@@ -305,6 +297,71 @@ router.post('/:id/items/:itemId/anular', atienden, async (req, res) => {
     );
   });
   avisar(req, 'mesas:update', 'barra:update');
+  res.json(await cargarCuenta(req.params.id));
+});
+
+// Devolver al stock exactamente lo que descontó la venta (aunque la receta haya cambiado después)
+async function reponerStock(db, itemId, usuarioId, motivo) {
+  await db.query(
+    `WITH v AS (SELECT insumo_id, -SUM(cantidad) AS total FROM movimientos_inv
+                WHERE tipo = 'venta' AND referencia_id = $1 GROUP BY insumo_id),
+          m AS (INSERT INTO movimientos_inv (insumo_id, tipo, cantidad, referencia_id, usuario_id, motivo)
+                SELECT insumo_id, 'anulacion', total, $1, $2, $3 FROM v)
+     UPDATE insumos i SET stock_actual = i.stock_actual + v.total FROM v WHERE i.id = v.insumo_id`,
+    [itemId, usuarioId, motivo],
+  );
+}
+
+// POST /api/cuentas/:id/items/:itemId/devolver  { cantidad?, motivo, metodo }
+// Devolución de algo ya pagado (vuelve sellado): la línea queda anulada con motivo "Devolución", el inventario vuelve,
+// y la plata sale de la caja como un pago negativo (así bajan la venta de la noche y el % del mesero). Nada se borra.
+// shortcut: solo mientras siga abierta la caja de esa venta; para noches cerradas habría que registrarla en la caja actual.
+router.post('/:id/items/:itemId/devolver', cobran, async (req, res) => {
+  if (req.user.rol === 'bartender') throw httpError(403, 'Las devoluciones las hace caja o el administrador');
+  const motivo = String(req.body?.motivo ?? '').trim();
+  if (!motivo) throw httpError(400, 'Escribe el motivo de la devolución');
+  if (!METODOS.includes(req.body?.metodo)) throw httpError(400, 'Elige cómo se le devuelve la plata');
+  await tx(async (db) => {
+    const cuenta = (
+      await db.query(
+        `SELECT c.id, c.estado, t.cerrado_en FROM cuentas c JOIN turnos t ON t.id = c.turno_id WHERE c.id = $1 FOR UPDATE OF c`,
+        [req.params.id],
+      )
+    ).rows[0];
+    if (!cuenta) throw httpError(404, 'Cuenta no encontrada');
+    if (cuenta.estado !== 'pagada') throw httpError(400, 'Solo se devuelve lo de una cuenta ya pagada (si no, anula el producto)');
+    if (cuenta.cerrado_en) throw httpError(400, 'La caja de esa venta ya se cerró: la devolución se hace la misma noche');
+    const item = (
+      await db.query(
+        "SELECT id, cantidad, estado, precio_unit FROM pedido_items WHERE id = $1 AND cuenta_id = $2 AND estado <> 'anulado' FOR UPDATE",
+        [req.params.itemId, req.params.id],
+      )
+    ).rows[0];
+    if (!item) throw httpError(404, 'Producto no encontrado en la cuenta');
+    if (!(item.precio_unit > 0)) throw httpError(400, 'Ese producto no se cobró (cortesía o promo): no hay plata que devolver');
+    const k = req.body?.cantidad === undefined ? item.cantidad : Number(req.body.cantidad);
+    if (!Number.isInteger(k) || k < 1 || k > item.cantidad) throw httpError(400, 'Cantidad a devolver inválida');
+    // Nunca se devuelve más de lo que quedó pagado (sin propinas), por si la cuenta tuvo descuento
+    const { pagado } = (
+      await db.query('SELECT COALESCE(SUM(monto - propina), 0) AS pagado FROM pagos WHERE cuenta_id = $1', [req.params.id])
+    ).rows[0];
+    const valor = Math.min(k * item.precio_unit, pagado);
+    if (!(valor > 0)) throw httpError(400, 'Esa cuenta ya no tiene plata por devolver');
+    const itemId = k < item.cantidad ? await partirLinea(db, item, k, req.params.id) : item.id;
+    const texto = `Devolución: ${motivo}`.slice(0, 200);
+    await db.query(
+      `UPDATE pedido_items SET estado = 'anulado', motivo_anulacion = $1, anulado_por = $3, anulado_en = now() WHERE id = $2`,
+      [texto, itemId, req.user.id],
+    );
+    await reponerStock(db, itemId, req.user.id, texto);
+    await db.query('INSERT INTO pagos (cuenta_id, metodo, monto, propina, cobrado_por) VALUES ($1, $2, $3, 0, $4)', [
+      req.params.id,
+      req.body.metodo,
+      -valor,
+      req.user.id,
+    ]);
+  });
+  avisar(req, 'mesas:update', 'turno:update');
   res.json(await cargarCuenta(req.params.id));
 });
 

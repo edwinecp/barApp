@@ -80,6 +80,21 @@ router.post('/abrir', caja, async (req, res) => {
   res.status(201).json((await query(ACTUAL)).rows[0]);
 });
 
+// GET /api/turnos/actual/cobradas → cuentas pagadas en la caja abierta (para hacer una devolución)
+router.get('/actual/cobradas', caja, async (req, res) => {
+  const { rows } = await query(
+    `SELECT c.id, COALESCE(m.nombre, pm.nombre) AS mesa, c.nombre_cliente, c.cerrada_en, u.nombre AS mesero,
+            (SELECT COALESCE(SUM(p.monto - p.propina), 0) FROM pagos p WHERE p.cuenta_id = c.id) AS total,
+            EXISTS (SELECT 1 FROM pagos p WHERE p.cuenta_id = c.id AND p.monto < 0) AS con_devolucion
+     FROM cuentas c JOIN turnos t ON t.id = c.turno_id AND t.cerrado_en IS NULL
+     LEFT JOIN mesas m ON m.id = c.mesa_id
+     LEFT JOIN cuentas pc ON pc.id = c.cuenta_padre_id LEFT JOIN mesas pm ON pm.id = pc.mesa_id
+     LEFT JOIN usuarios u ON u.id = c.mesero_id
+     WHERE c.estado = 'pagada' ORDER BY c.cerrada_en DESC`,
+  );
+  res.json(rows);
+});
+
 // GET /api/turnos/actual/resumen
 router.get('/actual/resumen', caja, async (req, res) => {
   const turno = (await query(ACTUAL)).rows[0];
