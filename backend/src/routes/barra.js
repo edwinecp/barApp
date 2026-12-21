@@ -62,8 +62,8 @@ router.get('/', auth(), async (req, res) => {
        OR (pi.estado = 'listo' AND pi.creado_en > now() - interval '6 hours')
     ORDER BY pi.creado_en, pi.id`);
 
-  // Caja también atiende la barra: ve aquí las mesas que pidieron la cuenta, sin que el mesero venga a avisar
-  const cuentas = ['admin', 'cajero'].includes(req.user.rol)
+  // Caja y el auxiliar de barra ven aquí las mesas que pidieron la cuenta, sin que el mesero venga a avisar
+  const cuentas = ['admin', 'cajero', 'bartender'].includes(req.user.rol)
     ? (
         await query(`
           SELECT c.id, COALESCE(m.nombre, pm.nombre) AS mesa, c.nombre_cliente, s.nombre AS salon,
