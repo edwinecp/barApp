@@ -178,7 +178,7 @@ export default function Cobro() {
 
       {error && <p className="error" role="alert">{error}</p>}
       {cerrada && <p className="aviso">Esta cuenta ya está cerrada ({cuenta.estado}).</p>}
-      {cuenta.estado === 'por_cobrar' && !soloCobra && <Reabrir cuenta={cuenta} alReabrir={() => navigate(`/cuenta/${id}`, { replace: true })} />}
+      {cuenta.estado === 'por_cobrar' && <Reabrir cuenta={cuenta} alReabrir={() => navigate(soloCobra ? '/mesas' : `/cuenta/${id}`, { replace: true })} />}
 
       <section className="tarjeta">
         {items.map((i) => (

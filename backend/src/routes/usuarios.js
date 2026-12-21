@@ -25,13 +25,13 @@ router.get('/', auth(['admin']), async (req, res) => {
 });
 
 // GET /api/usuarios/meseros → los meseros activos, para que caja les asigne salón
-router.get('/meseros', auth(['admin', 'cajero']), async (req, res) => {
+router.get('/meseros', auth(['admin', 'cajero', 'bartender']), async (req, res) => {
   res.json((await query(`SELECT id, nombre FROM usuarios WHERE activo AND rol = 'mesero' ORDER BY nombre`)).rows);
 });
 
 // PUT /api/usuarios/:id/salon  { salon_id } → caja le suma un salón al mesero esta noche (si se llenó el suyo).
 // Si aún no tenía salón, ese queda como el suyo. Un salón puede quedar con varios meseros.
-router.put('/:id/salon', auth(['admin', 'cajero']), async (req, res) => {
+router.put('/:id/salon', auth(['admin', 'cajero', 'bartender']), async (req, res) => {
   await tx(async (db) => {
     const salon = (await db.query('SELECT id FROM salones WHERE id = $1 AND activo AND NOT solo_caja', [req.body?.salon_id])).rows[0];
     if (!salon) throw httpError(400, 'Elige un salón');
@@ -53,7 +53,7 @@ router.put('/:id/salon', auth(['admin', 'cajero']), async (req, res) => {
 
 // DELETE /api/usuarios/:id/salon[?salon=ID] → con ?salon de los que caja le sumó, solo le quita ese.
 // Si no, lo libera del todo y vuelve a elegir salón esta noche (si se equivocó). Admin o cajero.
-router.delete('/:id/salon', auth(['admin', 'cajero']), async (req, res) => {
+router.delete('/:id/salon', auth(['admin', 'cajero', 'bartender']), async (req, res) => {
   const extra = Number(req.query.salon) || null;
   const quitado = extra && (await query(
     `UPDATE usuarios SET salones_extra = array_remove(salones_extra, $2)

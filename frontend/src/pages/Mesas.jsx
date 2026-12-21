@@ -37,7 +37,7 @@ export default function Mesas() {
         api.get('/salones'),
         api.get('/turnos/actual'),
         puede('admin', 'cajero') ? api.get('/inventario/alertas') : { data: [] },
-        puede('admin', 'cajero') ? api.get('/usuarios/meseros') : { data: [] },
+        puede('admin', 'cajero', 'bartender') ? api.get('/usuarios/meseros') : { data: [] },
       ]);
       setMeseros(m.data);
       setSalones(s.data);
@@ -164,6 +164,31 @@ export default function Mesas() {
       setError(mensajeError(e));
     }
   }
+
+  // Meseros del salón esta noche, con Quitar/Liberar y para asignar otro (caja y auxiliar de barra)
+  const panelMeseros = (salon) => (
+    <div className="tenue pequeno">
+      {salon.meseros_hoy.length ? 'Meseros hoy: ' : 'Sin mesero hoy'}
+      {salon.meseros_hoy.map((m) => (
+        <span key={m.id}>
+          {m.nombre}
+          {m.extra && ' (de apoyo)'} ·{' '}
+          <button className="enlace ambar" onClick={() => liberarSalon(salon, m)}>
+            {m.extra ? 'Quitar' : 'Liberar'}
+          </button>{' '}
+        </span>
+      ))}
+      <label htmlFor={`asignar-mesero-${salon.id}`} className="asignar">Asignar otro mesero a {salon.nombre}</label>
+      <select id={`asignar-mesero-${salon.id}`} className="campo" value="" onChange={(e) => asignarSalon(salon, e.target.value)}>
+        <option value="">Elegir mesero…</option>
+        {meseros
+          .filter((m) => !salon.meseros_hoy.some((x) => x.id === m.id))
+          .map((m) => (
+            <option key={m.id} value={m.id}>{m.nombre}</option>
+          ))}
+      </select>
+    </div>
+  );
 
   function tocarMesa(mesa) {
     if (ajena(mesa)) return setError(`La mesa ${mesa.nombre} la atiende otro mesero`);
@@ -299,28 +324,17 @@ export default function Mesas() {
         <span><i className="dot reservada" /> Reservada</span>
       </div>
 
-      {puede('admin', 'cajero') && salon && !salon.solo_caja && (
-        <div className="tenue pequeno">
-          {salon.meseros_hoy.length ? 'Meseros hoy: ' : 'Sin mesero hoy'}
-          {salon.meseros_hoy.map((m) => (
-            <span key={m.id}>
-              {m.nombre}
-              {m.extra && ' (de apoyo)'} ·{' '}
-              <button className="enlace ambar" onClick={() => liberarSalon(salon, m)}>
-                {m.extra ? 'Quitar' : 'Liberar'}
-              </button>{' '}
-            </span>
+      {puede('admin', 'cajero') && salon && !salon.solo_caja && panelMeseros(salon)}
+      {esBarra && (
+        <details className="tarjeta">
+          <summary className="negrita">Meseros por salón</summary>
+          {salones.filter((s) => s.activo && !s.solo_caja).map((s) => (
+            <div key={s.id} className="asignar">
+              <div className="negrita">{s.nombre}</div>
+              {panelMeseros(s)}
+            </div>
           ))}
-          <label htmlFor="asignar-mesero" className="asignar">Asignar otro mesero a {salon.nombre}</label>
-          <select id="asignar-mesero" className="campo" value="" onChange={(e) => asignarSalon(salon, e.target.value)}>
-              <option value="">Elegir mesero…</option>
-              {meseros
-                .filter((m) => !salon.meseros_hoy.some((x) => x.id === m.id))
-                .map((m) => (
-                  <option key={m.id} value={m.id}>{m.nombre}</option>
-                ))}
-          </select>
-        </div>
+        </details>
       )}
 
       {error && <p className="error" role="alert">{error}</p>}

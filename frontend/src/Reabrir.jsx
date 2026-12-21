@@ -11,7 +11,7 @@ export function quienPidio(cuenta) {
 
 export default function Reabrir({ cuenta, alReabrir }) {
   const [error, setError] = useState('');
-  if (!puede('admin', 'cajero')) return null;
+  if (!puede('admin', 'cajero', 'bartender')) return null;
 
   async function reabrir() {
     if (!window.confirm('¿Reabrir la mesa? Vuelve a quedar abierta y el mesero puede seguir pidiendo.')) return;

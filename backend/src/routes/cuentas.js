@@ -246,8 +246,8 @@ router.post('/:id/pedir-cuenta', atienden, async (req, res) => {
 });
 
 // POST /api/cuentas/:id/reabrir → pidieron la cuenta por error: caja la deja abierta otra vez
-// (quién la pidió queda guardado hasta que la vuelvan a pedir)
-router.post('/:id/reabrir', cobran, async (req, res) => {
+// (quién la pidió queda guardado hasta que la vuelvan a pedir). También el auxiliar de barra.
+router.post('/:id/reabrir', auth(['admin', 'cajero', 'bartender']), async (req, res) => {
   const { rowCount } = await query("UPDATE cuentas SET estado = 'abierta' WHERE id = $1 AND estado = 'por_cobrar'", [req.params.id]);
   if (!rowCount) throw httpError(400, 'Esta cuenta no está esperando cobro');
   avisar(req, 'mesas:update');
